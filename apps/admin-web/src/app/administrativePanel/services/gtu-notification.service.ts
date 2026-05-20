@@ -1,5 +1,5 @@
 import { Injectable, signal, inject } from '@angular/core';
-import { Firestore, collection, addDoc, query, orderBy, limit, onSnapshot } from '@angular/fire/firestore';
+import { Firestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, deleteDoc } from '@angular/fire/firestore';
 
 export interface GtuNotification {
   id?: string;
@@ -51,6 +51,33 @@ export class GtuNotificationService {
       console.info(`[GtuNotificationService] Cambió registrado: [${type}] ${message}`);
     } catch (error) {
       console.error('[GtuNotificationService] Error al guardar notificación en Firestore:', error);
+    }
+  }
+
+  async deleteNotification(id: string) {
+    try {
+      const docRef = doc(this.firestore, `Notificaciones/${id}`);
+      await deleteDoc(docRef);
+      console.info(`[GtuNotificationService] Notificación eliminada: ${id}`);
+    } catch (error) {
+      console.error('[GtuNotificationService] Error al eliminar notificación:', error);
+    }
+  }
+
+  async deleteAllNotifications() {
+    try {
+      const currentNotifications = this.notifications();
+      const promises = currentNotifications.map(n => {
+        if (n.id) {
+          const docRef = doc(this.firestore, `Notificaciones/${n.id}`);
+          return deleteDoc(docRef);
+        }
+        return Promise.resolve();
+      });
+      await Promise.all(promises);
+      console.info('[GtuNotificationService] Todas las notificaciones fueron eliminadas');
+    } catch (error) {
+      console.error('[GtuNotificationService] Error al eliminar todas las notificaciones:', error);
     }
   }
 }

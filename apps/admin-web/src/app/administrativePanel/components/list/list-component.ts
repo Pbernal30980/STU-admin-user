@@ -17,6 +17,7 @@ export class ToLisComponent {
   itemToEdit = output<Stops | Routes | User>();
   deleteItem = output<string | number>();
   currentRole = localStorage.getItem('userRole');
+  currentUserEmail = localStorage.getItem('userName');
   buttonName = input.required<string>();
   titlePage = input.required<string>();
   list = input.required<any>();

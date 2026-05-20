@@ -37,6 +37,14 @@ export class NotificationHeaderComponent {
     this.isOpen.set(false);
   }
 
+  async deleteIndividual(id: string) {
+    await this.notificationService.deleteNotification(id);
+  }
+
+  async deleteAll() {
+    await this.notificationService.deleteAllNotifications();
+  }
+
   formatTime(date: any): string {
     if (!date) return '';
     const d = date instanceof Date ? date : new Date(date);

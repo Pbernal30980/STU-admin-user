@@ -38,7 +38,7 @@
         </button>
 
         }
-        @if (currentRole == 'SUPERADMIN' || (currentRole == 'ADMIN' && item.role != 'ADMIN')) {
+        @if ((currentUserEmail === 'pedro.bernal@correounivalle.edu.co' || currentRole == 'SUPERADMIN' || (currentRole == 'ADMIN' && item.role != 'ADMIN')) && item.email !== 'pedro.bernal@correounivalle.edu.co') {
 
         <button (click)="isEdit.set(false); openModal(item) " class="text-red-600 cursor-pointer hover:text-red-800">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"

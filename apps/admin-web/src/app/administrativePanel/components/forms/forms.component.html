@@ -14,18 +14,48 @@
   <form class="mx-auto mt-5 max-w-xl sm:mt-2" >
     <div class="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
       @for (item of form(); track item) {
-      <div class="sm:col-span-2">
-        <label [for]="item.title" class="block text-sm font-semibold leading-6 text-stu-text">{{item.title}}</label>
-        <div class="mt-2.5">
-          <input [type]="item.type" [name]="item.id" [id]="item.id" #inputRef [value]="item.value()"
-            (input)="onInputChange(item,inputRef.value)"
-            [attr.step]="item.step"
-             class="soft-input">
-        </div>
-        @if (item.error?.()) {
-          <p class="mt-1 text-sm text-rose-500">{{item?.error()}}</p>
+        @if (item.id === 'role') {
+          <div class="sm:col-span-2">
+            <label class="block text-sm font-semibold leading-6 text-stu-text mb-3 font-poppins">{{item.title}}</label>
+            <div class="flex gap-2 p-1.5 bg-stu-input/70 dark:bg-stu-input/40 rounded-2xl border border-stu-border max-w-xs transition-all duration-300">
+              <button
+                type="button"
+                (click)="onInputChange(item, 'DRIVER')"
+                [class]="item.value() === 'DRIVER' 
+                  ? 'flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all duration-300 bg-stu-accent text-white shadow-md cursor-pointer border-0' 
+                  : 'flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all duration-300 text-stu-text/60 hover:text-stu-text hover:bg-stu-input/40 dark:hover:bg-stu-input/20 cursor-pointer border-0 bg-transparent'"
+              >
+                Conductor (DRIVER)
+              </button>
+              <button
+                type="button"
+                (click)="onInputChange(item, 'ADMIN')"
+                [class]="item.value() === 'ADMIN' 
+                  ? 'flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all duration-300 bg-stu-accent text-white shadow-md cursor-pointer border-0' 
+                  : 'flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all duration-300 text-stu-text/60 hover:text-stu-text hover:bg-stu-input/40 dark:hover:bg-stu-input/20 cursor-pointer border-0 bg-transparent'"
+              >
+                Administrador (ADMIN)
+              </button>
+            </div>
+            <input type="hidden" [name]="item.id" [id]="item.id" #inputRef [value]="item.value()">
+            @if (item.error?.()) {
+              <p class="mt-1 text-sm text-rose-500 font-poppins">{{item?.error()}}</p>
+            }
+          </div>
+        } @else {
+          <div class="sm:col-span-2">
+            <label [for]="item.title" class="block text-sm font-semibold leading-6 text-stu-text font-poppins">{{item.title}}</label>
+            <div class="mt-2.5">
+              <input [type]="item.type" [name]="item.id" [id]="item.id" #inputRef [value]="item.value()"
+                (input)="onInputChange(item,inputRef.value)"
+                [attr.step]="item.step"
+                 class="soft-input font-poppins">
+            </div>
+            @if (item.error?.()) {
+              <p class="mt-1 text-sm text-rose-500 font-poppins">{{item?.error()}}</p>
+            }
+          </div>
         }
-      </div>
       }
     </div>
   </form>

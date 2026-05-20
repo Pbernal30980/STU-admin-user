@@ -1,2 +1,205 @@
-<app-nx-welcome></app-nx-welcome>
-<router-outlet></router-outlet>
+<div class="user-shell">
+	<div class="ambient ambient-a"></div>
+	<div class="ambient ambient-b"></div>
+
+	<header class="top-bar">
+		<div class="top-bar-row">
+			<div class="brand-lockup">
+				<div class="brand-mark">STU</div>
+				<div>
+					<p class="eyebrow">Sistema de geolocalización</p>
+					<h1>Rutas en tiempo real</h1>
+				</div>
+			</div>
+
+			<button type="button" class="theme-toggle" (click)="toggleTheme()" [attr.aria-label]="isDarkTheme() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+				@if (!isDarkTheme()) {
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M12 2a1 1 0 0 1 1 1v1.1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 16.9a1 1 0 0 1 1 1V21a1 1 0 1 1-2 0v-1.1a1 1 0 0 1 1-1ZM4.9 11a1 1 0 0 1 0 2H3a1 1 0 1 1 0-2h1.9ZM21 11a1 1 0 1 1 0 2h-1.9a1 1 0 1 1 0-2H21ZM5.8 5.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm10.8 10.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 0 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm0-9.6a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 0 1-1.4 0ZM5.8 18.2a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 0 1-1.4 0ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/>
+					</svg>
+				} @else {
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M21 14.2A8.4 8.4 0 0 1 9.8 3a1 1 0 0 0-1.3 1.3A6.4 6.4 0 1 0 19.7 15a1 1 0 0 0 1.3-1.3Z"/>
+					</svg>
+				}
+			</button>
+		</div>
+
+		<div class="search-shell glass-panel">
+			<span class="search-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24">
+					<path d="M10.5 4a6.5 6.5 0 1 0 4.26 11.39l4.42 4.42a1 1 0 0 0 1.41-1.41l-4.42-4.42A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"/>
+				</svg>
+			</span>
+
+			<input
+				type="search"
+				class="soft-input search-input"
+				placeholder="Buscar ruta por nombre, descripción o ETA"
+				[value]="searchQuery()"
+				(input)="setSearchQuery(searchInput.value)"
+				#searchInput
+				aria-label="Buscar rutas"
+			/>
+
+			@if (searchQuery()) {
+				<button type="button" class="clear-search" (click)="clearSearch()" aria-label="Limpiar búsqueda">Limpiar</button>
+			}
+		</div>
+	</header>
+
+	<main class="map-shell">
+		<div #mapContainer class="map-canvas" aria-label="Mapa interactivo de rutas"></div>
+		<div class="map-overlay"></div>
+	</main>
+
+	<section
+		#bottomSheet
+		class="bottom-sheet"
+		[class.is-expanded]="panelExpanded()"
+		[class.is-dragging]="panelDragging()"
+		[style.transform]="panelTransform()">
+		<div
+			class="sheet-drag-zone"
+			(pointerdown)="beginPanelDrag($event)"
+			(pointermove)="updatePanelDrag($event)"
+			(pointerup)="endPanelDrag($event)"
+			(pointercancel)="endPanelDrag($event)"
+			role="button"
+			(tabindex)="0"
+			aria-label="Arrastrar panel de rutas"
+			(keydown.enter)="panelExpanded.set(!panelExpanded())"
+			(keydown.space)="panelExpanded.set(!panelExpanded()); $event.preventDefault()">
+			<div class="sheet-handle" aria-hidden="true"></div>
+		</div>
+
+		<div class="sheet-summary">
+			<div>
+				<p class="sheet-kicker">Explora las rutas</p>
+				<h2>{{ selectedRoute()?.name || 'Selecciona una ruta' }}</h2>
+				<p class="sheet-summary-copy">
+					{{ selectedRoute() ? 'Ruta enfocada en el mapa' : 'Resumen rápido de rutas y estado operativo' }}
+				</p>
+			</div>
+
+			<div class="sheet-metrics">
+				<span>{{ visibleRoutesCount() }} visibles</span>
+				<span>{{ searchQuery() ? 'Filtradas' : 'Todas' }}</span>
+			</div>
+		</div>
+
+		<div class="sheet-cta" [class.is-expanded]="panelExpanded()">
+			<span class="sheet-cta-icon" aria-hidden="true">{{ panelExpanded() ? '↓' : '↑' }}</span>
+			<div class="sheet-cta-copy-wrap">
+				<p class="sheet-cta-title">{{ panelExpanded() ? 'Desliza hacia abajo para contraer' : 'Desliza o toca para ver el listado' }}</p>
+				<p class="sheet-cta-copy">{{ panelExpanded() ? 'Mantén el dedo o el mouse sobre el tirador para plegar el panel.' : 'Arrastra desde el tirador superior para abrir más rutas.' }}</p>
+			</div>
+		</div>
+
+		<div class="sheet-body">
+			@if (loading()) {
+				<div class="empty-state">
+					<div class="spinner"></div>
+					<p>Cargando rutas en tiempo real...</p>
+				</div>
+			} @else {
+				@if (selectedRoute(); as route) {
+					<article class="selected-route-panel">
+						<div class="selected-route-header">
+							<div>
+								<p class="selected-route-kicker">Ruta seleccionada</p>
+								<h3>{{ route.name }}</h3>
+							</div>
+
+							<button type="button" class="clear-selection" (click)="clearSelection()">Limpiar</button>
+						</div>
+
+						<div class="route-badges">
+							<span class="eta-pill">ETA {{ formatEta(route.etaLabel) }}</span>
+							<span class="status-pill" [class.is-active]="route.isActive">
+								{{ route.isActive ? 'Activa' : 'Inactiva' }}
+							</span>
+						</div>
+
+						@if (selectedStops().length) {
+							<div class="selected-stops">
+								@for (stop of selectedStops(); track stop.id) {
+									<div class="stop-chip">
+										<strong>{{ stop.name }}</strong>
+										@if (stop.description) {
+											<span>{{ stop.description }}</span>
+										}
+									</div>
+								}
+							</div>
+						} @else {
+							<div class="empty-state compact">
+								<p>Esta ruta no tiene paradas visibles todavía.</p>
+							</div>
+						}
+					</article>
+				}
+
+				<div class="route-group">
+					<div class="group-title">
+						<h3>Activas</h3>
+						<span>{{ visibleActiveRoutes().length }}</span>
+					</div>
+
+					<div class="route-list">
+						@for (route of visibleActiveRoutes(); track route.id) {
+							<button
+								type="button"
+								class="route-card"
+								[class.is-selected]="isSelectedRoute(route.id)"
+								(click)="selectRoute(route)">
+								<div>
+									<p class="route-name">{{ route.name }}</p>
+									<p class="route-description">{{ route.description || 'Ruta disponible para consulta pública' }}</p>
+								</div>
+
+								<div class="route-meta">
+									<span class="eta-pill">{{ formatEta(route.etaLabel) }}</span>
+									<span class="status-dot active"></span>
+								</div>
+							</button>
+						}
+					</div>
+				</div>
+
+				@if (visibleInactiveRoutes().length) {
+					<div class="route-group muted-group">
+						<div class="group-title">
+							<h3>Inactivas</h3>
+							<span>{{ visibleInactiveRoutes().length }}</span>
+						</div>
+
+						<div class="route-list">
+							@for (route of visibleInactiveRoutes(); track route.id) {
+								<button
+									type="button"
+									class="route-card is-inactive"
+									[class.is-selected]="isSelectedRoute(route.id)"
+									(click)="selectRoute(route)">
+									<div>
+										<p class="route-name">{{ route.name }}</p>
+										<p class="route-description">Esta ruta no está en operación en este momento.</p>
+									</div>
+
+									<div class="route-meta">
+										<span class="eta-pill">{{ formatEta(route.etaLabel) }}</span>
+										<span class="status-dot inactive"></span>
+									</div>
+								</button>
+							}
+						</div>
+					</div>
+				} @else if (searchQuery()) {
+					<div class="empty-state compact">
+						<p>No hay rutas que coincidan con la búsqueda.</p>
+					</div>
+				}
+			}
+		</div>
+	</section>
+</div>
