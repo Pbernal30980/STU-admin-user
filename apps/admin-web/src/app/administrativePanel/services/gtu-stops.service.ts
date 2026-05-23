@@ -135,6 +135,32 @@ export class GtuStopsService {
     this.stopsSelected.set([]);
   }
 
+  moveStopSelectedUp(index: number) {
+    if (index <= 0 || index >= this.stopsSelected().length) return;
+
+    this.stopsSelected.update((current) => {
+      const next = [...current];
+      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      return next;
+    });
+  }
+
+  moveStopSelectedDown(index: number) {
+    const lastIndex = this.stopsSelected().length - 1;
+
+    if (index < 0 || index >= lastIndex) return;
+
+    this.stopsSelected.update((current) => {
+      const next = [...current];
+      [next[index], next[index + 1]] = [next[index + 1], next[index]];
+      return next;
+    });
+  }
+
+  setStopsSelected(stops: Stops[]) {
+    this.stopsSelected.set([...stops]);
+  }
+
   stopSelectedToEdit(stop: Stops) {
     this.stopToEdit.set(stop);
     this.neighborhoodService.addNeighborhood(

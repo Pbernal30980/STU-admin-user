@@ -78,12 +78,13 @@
 				<p class="sheet-kicker">Explora las rutas</p>
 				<h2>{{ selectedRoute()?.name || 'Selecciona una ruta' }}</h2>
 				<p class="sheet-summary-copy">
-					{{ selectedRoute() ? 'Ruta enfocada en el mapa' : 'Resumen rápido de rutas y estado operativo' }}
+					{{ selectedRoute() ? 'Mostrando solo la ruta elegida' : (mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa') }}
 				</p>
 			</div>
 
 			<div class="sheet-metrics">
 				<span>{{ visibleRoutesCount() }} visibles</span>
+				<span>{{ mapRoutesCount() }} en mapa</span>
 				<span>{{ searchQuery() ? 'Filtradas' : 'Todas' }}</span>
 			</div>
 		</div>
@@ -97,6 +98,13 @@
 		</div>
 
 		<div class="sheet-body">
+			@if (locationMessage()) {
+				<div class="location-banner" [class.is-error]="locationStatus() === 'error'">
+					<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'"></span>
+					<p>{{ locationMessage() }}</p>
+				</div>
+			}
+
 			@if (loading()) {
 				<div class="empty-state">
 					<div class="spinner"></div>

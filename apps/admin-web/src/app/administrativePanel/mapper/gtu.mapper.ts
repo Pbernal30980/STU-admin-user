@@ -53,14 +53,23 @@ export class GtuMapper{
   }
 
   static mapDataRoutesToRoutes(item: DataRoutes): Routes{
+    const neighborhoodIds = item.neighborhoodIds.map(id => id.toString());
+    const stopIdsOrdered = item.stops.map(id => id.toString());
+
     return {
         id: item.id.toString(),
         name: item.name,
         description: item.description,
         startTime: item.startTime,
         endTime: item.endTime,
-        neighborhoods: item.neighborhoodIds.map(id => id.toString()),
-        stops: item.stops.map(id => id.toString()),
+        neighborhoodIds,
+        stopIdsOrdered,
+        pathCoordinates: [],
+        pathMeta: null,
+        status: 'draft',
+        isActive: true,
+        neighborhoods: neighborhoodIds,
+        stops: stopIdsOrdered,
     }
   }
   static mapDataRoutesToRoutesArray(items : DataRoutes[]): Routes[] {

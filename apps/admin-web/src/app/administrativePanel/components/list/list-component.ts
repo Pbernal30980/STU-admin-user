@@ -15,12 +15,14 @@ export class ToLisComponent {
   reportsOpen = false;
   openForm = output<void>();
   itemToEdit = output<Stops | Routes | User>();
+  itemSelected = output<Stops | Routes | User>();
   deleteItem = output<string | number>();
   currentRole = localStorage.getItem('userRole');
   currentUserEmail = localStorage.getItem('userName');
   buttonName = input.required<string>();
   titlePage = input.required<string>();
   list = input.required<any>();
+  selectedItemId = input<string | null>(null);
   showInfoModal = signal(false);
 
   isEdit = signal(false);
@@ -54,6 +56,17 @@ export class ToLisComponent {
     this.itemChosen.set(item);
     this.showModal.set(true);
   }
+
+  selectItem(item: Stops | Routes | User) {
+    if (this.titlePage() === 'Lista de Rutas') {
+      this.itemSelected.emit(item);
+    }
+  }
+
+  isSelectedItem(item: Stops | Routes | User): boolean {
+    return this.selectedItemId() === item.id;
+  }
+
   openInfoModal(item: Stops | Routes | User) {
     this.itemChosen.set(item);
     this.showInfoModal.set(true);

@@ -13,6 +13,8 @@ export class ShowFormComponent {
   titleForm = input.required<string>();
   createItem = output<Record<string, string>>();
   itemToEdit = output<any>();
+  itemSelected = output<any>();
+  selectedItemId = input<string | null>(null);
   editIem = output<Record<string,string>>();
   editTitle = input.required<string>();
   isEditing = input.required<boolean>();
@@ -24,12 +26,14 @@ export class ShowFormComponent {
   selectedLat = input<number | null>(null);
   selectedLng = input<number | null>(null);
   clearItemToEdit = output<void>();
+  formVisibleChange = output<boolean>();
 
   showForm = false;
   showFilter = input<boolean>(false);
 
   toggleForm(){
     this.showForm = !this.showForm;
+    this.formVisibleChange.emit(this.showForm);
     this.clearItemToEdit.emit();
   }
 }

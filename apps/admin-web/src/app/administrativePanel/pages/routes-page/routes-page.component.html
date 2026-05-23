@@ -2,5 +2,138 @@
 <app-show-form [form]="routeForm()" [list]="service.routes()" [titleForm]="'Crear Ruta'"
 (itemToEdit)="service.routeSelectedToEdit($event)" [editTitle]="'Editar Ruta'" [isEditing]="isEditing()"
 (createItem)="service.createRoute($event)" (editIem)="service.editRoute($event)"
-  [titleList]="'Lista de Rutas'" (deleteItem)="service.deleteRoute($event)" [bandera]="'route'"
-  (clearItemToEdit)="service.routeToEdit.set(null)"/>
+  [titleList]="'Lista de Rutas'" (deleteItem)="service.deleteRoute($event)" (itemSelected)="service.routeSelectedToEdit($event)" [selectedItemId]="selectedRouteId()" [bandera]="'route'"
+  (clearItemToEdit)="service.clearRouteEditorState()" (formVisibleChange)="isRouteFormVisible.set($event)"/>
+
+<section class="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 lg:px-8">
+  @if (isRouteFormVisible()) {
+  <div class="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-600 dark:text-indigo-400">Orden de recorrido</p>
+          <h2 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">Paradas ordenadas manualmente</h2>
+          <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+            Reordena las paradas antes de guardar. El orden de esta lista será el que se persista como <span class="font-semibold text-slate-700 dark:text-slate-200">ParadasOrdenadas</span>.
+          </p>
+        </div>
+
+        <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
+          [ngClass]="{
+            'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300': valueEditItem()?.status === 'ready',
+            'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300': valueEditItem()?.status === 'stale',
+            'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300': valueEditItem()?.status === 'generating',
+            'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300': valueEditItem()?.status === 'error',
+            'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200': !valueEditItem()?.status || valueEditItem()?.status === 'draft'
+          }">
+          {{ routeStatusLabel() }}
+        </span>
+      </div>
+
+      <div class="mt-5 space-y-3">
+        <div *ngIf="orderedStops().length; else emptyStopState" class="space-y-3">
+          <div
+            *ngFor="let stop of orderedStops(); let index = index; trackBy: trackByStopId"
+            class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-indigo-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-indigo-500/60 dark:hover:bg-slate-800 sm:flex-row sm:items-center">
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white dark:bg-white dark:text-slate-900">
+                {{ index + 1 }}
+              </div>
+              <div>
+                <p class="font-semibold text-slate-900 dark:text-white">{{ stop.name }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ stop.latitude }}, {{ stop.longitude }}</p>
+              </div>
+            </div>
+
+            <div class="ml-13 flex flex-wrap items-center gap-2 sm:ml-auto">
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                [disabled]="index === 0"
+                (click)="moveStopUp(index)">
+                Subir
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                [disabled]="index === orderedStops().length - 1"
+                (click)="moveStopDown(index)">
+                Bajar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <ng-template #emptyStopState>
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+            No hay paradas ordenadas todavía. Selecciona una ruta y agrega sus paradas para habilitar la generación del recorrido.
+          </div>
+        </ng-template>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-indigo-300"
+          [disabled]="!canGenerateRoute() || isLoading()"
+          (click)="onGenerateRoute()">
+          <span *ngIf="!isLoading(); else loadingLabel">Generar recorrido</span>
+          <ng-template #loadingLabel>Generando...</ng-template>
+        </button>
+
+        <p *ngIf="generationMessage()" class="text-sm font-medium text-slate-600 dark:text-slate-300">
+          {{ generationMessage() }}
+        </p>
+      </div>
+    </article>
+
+    <aside class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <p class="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-600 dark:text-indigo-400">Vista previa</p>
+      <h3 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">Resumen del recorrido</h3>
+      <div class="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70">
+          <p class="font-semibold text-slate-900 dark:text-white">Paradas seleccionadas</p>
+          <p class="mt-1">{{ orderedStops().length }} paradas en el orden actual.</p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70">
+          <p class="font-semibold text-slate-900 dark:text-white">Estado de la ruta</p>
+          <p class="mt-1">{{ routeStatusLabel() }}</p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70">
+          <p class="font-semibold text-slate-900 dark:text-white">Contrato Firestore</p>
+          <p class="mt-1">La geometría se persistirá como <span class="font-semibold">Camino</span> y la metadata como <span class="font-semibold">CaminoMeta</span>.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+  }
+
+  <article class="mt-10 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-600 dark:text-indigo-400">Mapa del trazado</p>
+        <h3 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
+          {{ valueEditItem()?.name || 'Selecciona una ruta para dibujarla' }}
+        </h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {{ currentMapPath().length ? 'Se muestra el trazado de la ruta seleccionada o la previsualización generada.' : 'El mapa se llenará cuando selecciones una ruta de la lista o generes el recorrido.' }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          {{ orderedStops().length }} paradas
+        </span>
+        <span class="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+          {{ routeStatusLabel() }}
+        </span>
+      </div>
+    </div>
+
+    <div class="relative z-0 bg-slate-100 dark:bg-slate-800/60">
+      <div #routeMapContainer class="h-[420px] w-full sm:h-[480px] xl:h-[540px]"></div>
+    </div>
+  </article>
+</section>

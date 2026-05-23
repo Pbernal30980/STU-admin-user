@@ -1,5 +1,23 @@
 import { WritableSignal } from "@angular/core";
 
+export type RouteState = 'draft' | 'generating' | 'ready' | 'stale' | 'error';
+
+export interface RoutePathPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface RoutePathMeta {
+  provider: 'osrm';
+  profile: 'driving';
+  generatedAt: string | null;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  sourceStopIds: string[];
+  sourceVersion: number;
+  errorMessage: string | null;
+}
+
 export interface MenuOption {
   label: string;
   route: string;
@@ -45,7 +63,15 @@ export interface Routes {
   description: string;
   startTime: string,
   endTime: string,
-  neighborhoods: string[]; // <-- Asegúrate de que los arreglos reciban strings
+  neighborhoodIds: string[];
+  stopIdsOrdered: string[];
+  pathCoordinates: RoutePathPoint[];
+  pathMeta: RoutePathMeta | null;
+  status: RouteState;
+  isActive: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  neighborhoods: string[];
   stops: string[];
 }
 

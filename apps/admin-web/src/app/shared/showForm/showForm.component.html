@@ -1,7 +1,7 @@
 @if (!showForm) {
   <app-toList (openForm)="toggleForm()" [list]="list()" [buttonName]="titleForm()"
   [titlePage]="titleList()" (deleteItem)="deleteItem.emit($event)" (itemToEdit)="itemToEdit.emit($event)"
-  [filter]="showFilter()" ></app-toList>
+  (itemSelected)="itemSelected.emit($event)" [selectedItemId]="selectedItemId()" [filter]="showFilter()" ></app-toList>
 }
 @if (showForm) {
   <app-forms (comeBackList)="toggleForm()" [form]="form()" [title]="titleForm()" [editTitle]="editTitle()"
