@@ -16,12 +16,15 @@
 
     <!-- Top Overlay (Minimalist Brand) -->
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/topChip"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="4dp"
-        app:strokeWidth="0dp">
+        app:cardBackgroundColor="@color/stu_auth_chip_bg"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/stu_auth_chip_stroke"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -41,11 +44,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="STU"
-                android:textColor="@color/stu_accent"
+                android:fontFamily="sans-serif-medium"
+                android:text="SISTEMA STU"
+                android:textAllCaps="true"
+                android:textColor="@color/stu_auth_on_bg"
                 android:textStyle="bold"
-                android:letterSpacing="0.1"
-                android:textSize="14sp" />
+                android:letterSpacing="0.14"
+                android:textSize="10sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -56,8 +61,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:layout_margin="16dp"
+        app:cardBackgroundColor="@color/stu_panel"
         app:cardCornerRadius="24dp"
-        app:cardElevation="12dp"
+        app:cardElevation="6dp"
         app:strokeWidth="1dp"
         app:strokeColor="@color/stu_border">
 
@@ -74,8 +80,8 @@
                 android:layout_height="wrap_content"
                 android:text="Bus: N/A"
                 android:textColor="@color/stu_text"
-                android:textSize="18sp"
-                android:fontFamily="sans-serif-medium" />
+                android:textSize="34sp"
+                android:fontFamily="sans-serif-black" />
 
             <TextView
                 android:id="@+id/tvRouteInfo"
@@ -83,9 +89,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="Ruta: N/A"
-                android:textColor="@color/stu_text"
-                android:alpha="0.6"
-                android:textSize="14sp" />
+                android:textColor="@color/stu_text_muted"
+                android:fontFamily="sans-serif-medium"
+                android:textSize="20sp" />
 
             <!-- Status Indicator -->
             <LinearLayout
@@ -107,9 +113,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-black"
                     android:text="DETENIDO"
                     android:textColor="@color/stu_text"
-                    android:textSize="12sp"
+                    android:textSize="18sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.1" />
             </LinearLayout>
@@ -117,24 +124,28 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStartTracking"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:layout_marginTop="24dp"
                 android:text="INICIAR RECORRIDO"
                 android:fontFamily="sans-serif-black"
-                android:letterSpacing="0.1"
-                app:cornerRadius="16dp"
+                android:letterSpacing="0.02"
+                android:textAllCaps="false"
+                android:textSize="18sp"
+                app:cornerRadius="14dp"
                 app:backgroundTint="@color/stu_primary"
                 android:visibility="visible" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStopTracking"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
+                android:layout_height="56dp"
                 android:layout_marginTop="24dp"
                 android:text="FINALIZAR"
                 android:fontFamily="sans-serif-black"
-                android:letterSpacing="0.1"
-                app:cornerRadius="16dp"
+                android:letterSpacing="0.02"
+                android:textAllCaps="false"
+                android:textSize="18sp"
+                app:cornerRadius="14dp"
                 app:backgroundTint="@color/stu_accent"
                 android:visibility="gone" />
 
@@ -145,12 +156,14 @@
                 android:layout_marginTop="12dp"
                 android:text="CERRAR SESIÓN"
                 android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08"
+                android:letterSpacing="0.02"
+                android:textAllCaps="false"
                 android:textColor="@color/stu_text"
-                app:cornerRadius="16dp"
+                android:textSize="16sp"
+                app:cornerRadius="14dp"
                 app:strokeWidth="1dp"
                 app:strokeColor="@color/stu_border"
-                app:backgroundTint="@color/stu_panel" />
+                app:backgroundTint="@android:color/transparent" />
 
             <TextView
                 android:id="@+id/tvLastLocation"
@@ -158,9 +171,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Waiting for GPS..."
-                android:textColor="@color/stu_text"
-                android:alpha="0.4"
-                android:textSize="10sp" />
+                android:textColor="@color/stu_text_muted"
+                android:fontFamily="sans-serif"
+                android:textSize="14sp" />
 
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

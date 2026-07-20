@@ -2,8 +2,15 @@
     <style name="Theme.DriverMobile" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/stu_primary</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSurface">@color/stu_panel</item>
+        <item name="colorOnSurface">@color/stu_text</item>
+        <item name="colorOutline">@color/stu_border</item>
+        <item name="colorSurfaceVariant">@color/stu_input</item>
         <item name="android:windowBackground">@color/stu_bg</item>
-        <item name="android:statusBarColor">@color/stu_primary</item>
+        <item name="android:statusBarColor">@color/stu_bg</item>
+        <item name="android:navigationBarColor">@color/stu_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="colorSecondary">@color/blue_500</item>
         <item name="colorOnSecondary">@color/white</item>
         <item name="colorError">@color/stu_accent</item>

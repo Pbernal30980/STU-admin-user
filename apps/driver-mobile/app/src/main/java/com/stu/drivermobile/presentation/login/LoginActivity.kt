@@ -2,6 +2,8 @@ package com.stu.drivermobile.presentation.login
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -22,8 +24,30 @@ class LoginActivity : AppCompatActivity() {
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupEntranceAnimations()
         observeViewModel()
         setupListeners()
+    }
+
+    private fun setupEntranceAnimations() {
+        val animatedViews = listOf<View>(
+            binding.brandChip,
+            binding.tvWelcome,
+            binding.tvSubtitle,
+            binding.loginCard
+        )
+
+        animatedViews.forEachIndexed { index, view ->
+            view.alpha = 0f
+            view.translationY = 24f
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 70L)
+                .setDuration(420L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
     }
 
     private fun observeViewModel() {
@@ -41,7 +65,8 @@ class LoginActivity : AppCompatActivity() {
                     }
                     is LoginUiState.Error -> {
                         binding.progressBar.visibility = android.view.View.GONE
-                        binding.tilEmail.error = state.message
+                        binding.tvErrorMessage.text = state.message
+                        binding.tvErrorMessage.visibility = android.view.View.VISIBLE
                     }
                 }
             }
@@ -50,6 +75,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnLogin.setOnClickListener {
+            binding.tvErrorMessage.visibility = android.view.View.GONE
             val email = binding.etEmail.text.toString().trim()
             val password = binding.etPassword.text.toString()
             viewModel.login(email, password)

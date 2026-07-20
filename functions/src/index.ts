@@ -77,14 +77,19 @@ export const calcularETAOnUpdate = onDocumentUpdated(
       console.log(
         `[Bus ${event.params.bus_id}] ` +
         `Distancia: ${distanciaKm.toFixed(2)}km ` +
-        `| ETA: ${tiempoEnMinutos} min`
+        `| ETA calculado (estático): ${tiempoEnMinutos} min`
       );
 
+      // Deshabilitado: El cálculo de ETA ahora se realiza en el frontend (user-web)
+      // de forma más dinámica y precisa usando la ruta completa.
+      /*
       return event.data.after.ref.update({
         eta_proxima_parada: tiempoEnMinutos,
         distancia_metros: Math.round(distanciaKm * 1000),
         ultima_actualizacion_eta: admin.firestore.FieldValue.serverTimestamp(),
       });
+      */
+      return null;
     } catch (error) {
       console.error("Error crítico calculando el ETA:", error);
       return null;

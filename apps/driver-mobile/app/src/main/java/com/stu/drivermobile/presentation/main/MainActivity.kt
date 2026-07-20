@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -36,10 +38,43 @@ class MainActivity : AppCompatActivity() {
         setupViews()
         observeViewModel()
         updateUiForPermissions()
+        setupEntranceAnimations()
 
         if (!hasLocationPermissions()) {
             requestLocationPermissions()
         }
+    }
+
+    private fun setupEntranceAnimations() {
+        // Mapa con fundido suave
+        val mapView = findViewById<View>(R.id.mapFragment)
+        mapView?.alpha = 0f
+        mapView?.animate()
+            ?.alpha(1f)
+            ?.setDuration(800L)
+            ?.start()
+
+        // Chip superior deslizando desde arriba
+        binding.topChip.alpha = 0f
+        binding.topChip.translationY = -40f
+        binding.topChip.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(500L)
+            .setInterpolator(DecelerateInterpolator())
+            .setStartDelay(200L)
+            .start()
+
+        // Panel inferior deslizando desde abajo
+        binding.bottomPanel.alpha = 0f
+        binding.bottomPanel.translationY = 100f
+        binding.bottomPanel.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(600L)
+            .setInterpolator(DecelerateInterpolator())
+            .setStartDelay(300L)
+            .start()
     }
 
     private fun setupViews() {

@@ -1,11 +1,19 @@
 <resources>
-    <color name="stu_primary">#4B5EFC</color>
-    <color name="stu_bg">#F1F5F9</color>
+    <color name="stu_primary">#E74C4C</color>
+    <color name="stu_bg">#F3F6FB</color>
     <color name="stu_panel">#FFFFFF</color>
-    <color name="stu_accent">#DC2626</color>
-    <color name="stu_text">#0F172A</color>
-    <color name="stu_border">#CBD5E1</color>
-    <color name="stu_input">#E2E3E0</color>
+    <color name="stu_login_panel">#FFFFFF</color>
+    <color name="stu_auth_bg">#E05556</color>
+    <color name="stu_auth_on_bg">#000000</color>
+    <color name="stu_auth_on_bg_muted">#FFF9DEDE</color>
+    <color name="stu_auth_chip_bg">#80FFFFFF</color>
+    <color name="stu_auth_chip_stroke">#59FFFFFF</color>
+    <color name="stu_accent">#E12D2D</color>
+    <color name="stu_text">#111827</color>
+    <color name="stu_text_muted">#667085</color>
+    <color name="stu_border">#D8E0EC</color>
+    <color name="stu_input">#E2E8F0</color>
+    <color name="stu_chip">#F6F8FC</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
     <color name="green_500">#22C55E</color>

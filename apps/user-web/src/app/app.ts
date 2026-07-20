@@ -97,7 +97,8 @@ export class App implements AfterViewInit, OnDestroy {
   private readonly desktopBreakpoint = 768;
   private readonly routePalette = ['#2563eb', '#dc2626', '#16a34a'];
   private readonly staleThresholdMs = 120_000;
-  private readonly fallbackBusSpeedMps = 6.94;
+  private readonly fallbackBusSpeedMps = 5.0; // 18 km/h - más realista para tráfico urbano
+  private readonly dwellTimePerStopSeconds = 30; // Tiempo de espera en cada parada intermedia
   private suppressMapInteractionTracking = false;
   private shouldAutoFitMap = true;
   private pendingFocusRouteId: string | null = null;
@@ -1062,14 +1063,25 @@ export class App implements AfterViewInit, OnDestroy {
       }
     }
 
-    const speedMps = location.speed > 1 ? location.speed : this.fallbackBusSpeedMps;
+    // Suavizado de velocidad: Si la velocidad reportada es muy baja (bus frenando), usar el promedio
+    // Si la velocidad es alta, usar una mezcla para no ser volátil.
+    const reportedSpeed = location.speed > 0 ? location.speed : 0;
+    const effectiveSpeedMps = reportedSpeed > 2.0
+      ? (reportedSpeed * 0.3 + this.fallbackBusSpeedMps * 0.7)
+      : this.fallbackBusSpeedMps;
 
-    if (!Number.isFinite(distanceMeters) || speedMps <= 0) {
+    if (!Number.isFinite(distanceMeters) || effectiveSpeedMps <= 0) {
       return { etaMinutes: null, nextStopName: nextStop?.name || 'Sin parada próxima' };
     }
 
+    // Cálculo base: Tiempo de viaje + Tiempo de espera acumulado (Dwell Time)
+    // El dwell time solo aplica si hay paradas intermedias, pero aquí simplificamos
+    // asumiendo que llegar a la "próxima" incluye su propia desaceleración.
+    const travelTimeSeconds = distanceMeters / effectiveSpeedMps;
+    const totalTimeMinutes = Math.max(1, Math.round((travelTimeSeconds + this.dwellTimePerStopSeconds) / 60));
+
     return {
-      etaMinutes: Math.max(1, Math.round(distanceMeters / speedMps / 60)),
+      etaMinutes: totalTimeMinutes,
       nextStopName: nextStop?.name || 'Sin parada próxima',
     };
   }
