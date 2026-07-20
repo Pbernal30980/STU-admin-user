@@ -96,8 +96,24 @@ export interface User{
   status: string;
 }
 
+export interface Bus {
+  id?: string;
+  plate: string;
+  model: string;
+  capacity: number;
+  isActive: boolean;
+  routeId?: string;
+  driverId?: string;
+  year?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
 export interface AssignDriver{
   id? : string;
   driverId: string;
   routeId: string;
+  busId: string;
+  isActive: boolean;
+  assignedAt?: string | null;
 }

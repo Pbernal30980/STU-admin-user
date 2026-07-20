@@ -3,7 +3,7 @@ import { AssignDriver } from '../interfaces/models.interface';
 import { GtuNotificationService } from './gtu-notification.service';
 import { GtuRoutesService } from './gtu-routes.service';
 import { GtuUsersService } from './gtu-users.service';
-import { Firestore, collection, addDoc, deleteDoc, doc, onSnapshot } from '@angular/fire/firestore';
+import { Firestore, collection, doc, onSnapshot, writeBatch } from '@angular/fire/firestore';
 
 @Injectable({ providedIn: 'root' })
 export class GtuAssignDriverService {
@@ -26,7 +26,10 @@ export class GtuAssignDriverService {
         return {
           id: docSnap.id,
           driverId: data['idConductor'] || '',
-          routeId: data['idRuta'] || ''
+          routeId: data['idRuta'] || '',
+          busId: data['idBus'] || '',
+          isActive: data['isActive'] ?? false,
+          assignedAt: data['assignedAt'] ?? null
         };
       });
       this.assignDrivers.set(mapped);
@@ -35,37 +38,66 @@ export class GtuAssignDriverService {
     });
   }
 
-  async createDriverAssignment(routeId: string, driverId: string) {
-    if (!routeId || !driverId) {
-      console.warn('[GtuAssignDriverService] Faltan datos para crear asignación:', { routeId, driverId });
-      return;
+  async createDriverAssignment(routeId: string, driverId: string, busId: string): Promise<boolean> {
+    if (!routeId || !driverId || !busId) {
+      console.warn('[GtuAssignDriverService] Faltan datos para crear asignación:', { routeId, driverId, busId });
+      return false;
     }
 
-    // Evitar asignaciones duplicadas de la misma ruta con el mismo conductor
-    const exists = this.assignDrivers().some(a => a.routeId === routeId && a.driverId === driverId);
-    if (exists) {
-      console.warn('[GtuAssignDriverService] La asignación ya existe');
-      return;
+    const existingAssignment = this.assignDrivers().find(a => a.driverId === driverId);
+    const busInUse = this.assignDrivers().find(a => a.busId === busId && a.driverId !== driverId);
+    if (busInUse) {
+      console.warn('[GtuAssignDriverService] El bus ya está asignado a otro conductor:', busInUse);
+      return false;
     }
 
     try {
-      await addDoc(this.assignmentsCollection, {
+      const now = new Date().toISOString();
+
+      const assignmentDocRef = doc(this.firestore, `Asignaciones/${driverId}`);
+      const busDocRef = doc(this.firestore, `Buses/${busId}`);
+      const batch = writeBatch(this.firestore);
+
+      batch.set(assignmentDocRef, {
         idConductor: driverId,
-        idRuta: routeId
+        idRuta: routeId,
+        idBus: busId,
+        isActive: true,
+        assignedAt: existingAssignment?.assignedAt || now,
+        updatedAt: now
       });
+
+      batch.update(busDocRef, {
+        routeId,
+        driverId,
+        updatedAt: now
+      });
+
+      if (existingAssignment && existingAssignment.busId && existingAssignment.busId !== busId) {
+        const previousBusRef = doc(this.firestore, `Buses/${existingAssignment.busId}`);
+        batch.update(previousBusRef, {
+          routeId: '',
+          driverId: '',
+          updatedAt: now
+        });
+      }
+
+      await batch.commit();
       console.info('[GtuAssignDriverService] Asignación creada exitosamente en Firebase');
       
       const route = this.routesService.routes().find(r => r.id === routeId);
       const driver = this.usersService.users().find(u => u.id === driverId);
       const routeName = route ? route.name : `Ruta ${routeId}`;
       const driverName = driver ? driver.name : `Conductor ${driverId}`;
-      this.notificationService.logChange('ASSIGN', `Se asignó al conductor "${driverName}" a la ruta "${routeName}"`);
+      await this.notificationService.logChange('ASSIGN', `Se asignó el bus "${busId}" con el conductor "${driverName}" a la ruta "${routeName}"`);
+      return true;
     } catch (error) {
       console.error('[GtuAssignDriverService] Error al crear asignación:', error);
+      return false;
     }
   }
 
-  async deleteDriverAssignment(id: string) {
+  async deleteDriverAssignment(id: string): Promise<boolean> {
     const assignmentObj = this.assignDrivers().find(a => a.id === id);
     let logMessage = 'Se eliminó una asignación de conductor';
     if (assignmentObj) {
@@ -73,16 +105,30 @@ export class GtuAssignDriverService {
       const driver = this.usersService.users().find(u => u.id === assignmentObj.driverId);
       const routeName = route ? route.name : `Ruta ${assignmentObj.routeId}`;
       const driverName = driver ? driver.name : `Conductor ${assignmentObj.driverId}`;
-      logMessage = `Se desasignó al conductor "${driverName}" de la ruta "${routeName}"`;
+      logMessage = `Se desasignó el bus "${assignmentObj.busId}" con el conductor "${driverName}" de la ruta "${routeName}"`;
     }
 
     try {
+      const batch = writeBatch(this.firestore);
       const docRef = doc(this.firestore, `Asignaciones/${id}`);
-      await deleteDoc(docRef);
+      batch.delete(docRef);
+
+      if (assignmentObj?.busId) {
+        const busDocRef = doc(this.firestore, `Buses/${assignmentObj.busId}`);
+        batch.update(busDocRef, {
+          routeId: '',
+          driverId: '',
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      await batch.commit();
       console.info('[GtuAssignDriverService] Asignación eliminada exitosamente de Firebase');
-      this.notificationService.logChange('DELETE', logMessage);
+      await this.notificationService.logChange('DELETE', logMessage);
+      return true;
     } catch (error) {
       console.error('[GtuAssignDriverService] Error al eliminar asignación:', error);
+      return false;
     }
   }
 }

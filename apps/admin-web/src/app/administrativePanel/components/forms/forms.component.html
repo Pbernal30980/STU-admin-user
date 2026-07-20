@@ -42,6 +42,24 @@
               <p class="mt-1 text-sm text-rose-500 font-poppins">{{item?.error()}}</p>
             }
           </div>
+        } @else if (item.type === 'checkbox') {
+          <div class="sm:col-span-2">
+            <label class="flex items-center gap-3 rounded-2xl border border-stu-border bg-stu-input/50 px-4 py-3 text-sm font-semibold leading-6 text-stu-text font-poppins">
+              <input
+                type="checkbox"
+                [name]="item.id"
+                [id]="item.id"
+                #inputRef
+                [checked]="item.value() === 'true'"
+                (change)="onInputChange(item, inputRef.checked ? 'true' : 'false')"
+                class="h-4 w-4 rounded border-stu-border text-stu-accent focus:ring-stu-accent"
+              >
+              <span>{{ item.title }}</span>
+            </label>
+            @if (item.error?.()) {
+              <p class="mt-1 text-sm text-rose-500 font-poppins">{{item?.error()}}</p>
+            }
+          </div>
         } @else {
           <div class="sm:col-span-2">
             <label [for]="item.title" class="block text-sm font-semibold leading-6 text-stu-text font-poppins">{{item.title}}</label>

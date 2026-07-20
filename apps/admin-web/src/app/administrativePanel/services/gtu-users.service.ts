@@ -2,14 +2,19 @@ import { Injectable, signal, inject } from '@angular/core';
 import { User } from '../interfaces/models.interface';
 import { GtuNotificationService } from './gtu-notification.service';
 // Importamos onSnapshot en lugar de collectionData
-import { Firestore, collection, addDoc, deleteDoc, doc, onSnapshot } from '@angular/fire/firestore';
-import { Auth, createUserWithEmailAndPassword } from '@angular/fire/auth';
+import { Firestore, collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, writeBatch } from '@angular/fire/firestore';
+import { Auth } from '@angular/fire/auth';
+import { initializeApp } from 'firebase/app';
+import { createUserWithEmailAndPassword, deleteUser as deleteAuthUser, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class GtuUsersService {
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
   private auth = inject(Auth);
+  private secondaryFirebaseApp = initializeApp(environment.firebase, 'admin-user-creation');
+  private secondaryAuth = getAuth(this.secondaryFirebaseApp);
   
   // Referencia directa a tu colección en la base de datos
   private usersCollection = collection(this.firestore, 'Usuarios');
@@ -35,11 +40,11 @@ export class GtuUsersService {
           // Añadimos un fallback (||) por si algún campo llega vacío y no rompa la vista
           name: data['Nombre'] || 'Sin nombre',
           email: data['Correo'] || 'Sin correo',
+          password: data['Contrasena'] || data['password'] || 'No disponible',
           // Estandarizamos el rol a mayúsculas y manejamos variaciones comunes
           role: (data['Rol'] || 'DRIVER').toString().toUpperCase().includes('ADMIN') ? 'ADMIN' : 
                 (data['Rol'] || 'DRIVER').toString().toUpperCase().includes('CONDUCTOR') ? 'DRIVER' :
                 (data['Rol'] || 'DRIVER').toString().toUpperCase(),
-          password: 'Passw0rd',
           status: 'ACTIVE'
         };
       });
@@ -65,43 +70,97 @@ export class GtuUsersService {
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  private async signOutSecondaryAuthQuietly(): Promise<void> {
+    try {
+      await this.secondaryAuth.signOut();
+    } catch {
+      // No-op: evita bloquear el flujo por un fallo de cierre de sesión secundaria.
+    }
+  }
+
+  private async deleteAuthAccountForUser(user: User): Promise<void> {
+    const email = user.email?.trim();
+    const password = user.password?.trim();
+
+    if (!email || !password) {
+      throw new Error('No se puede eliminar la cuenta de autenticación: faltan credenciales del usuario.');
+    }
+
+    try {
+      const credential = await signInWithEmailAndPassword(this.secondaryAuth, email, password);
+      await deleteAuthUser(credential.user);
+    } finally {
+      await this.signOutSecondaryAuthQuietly();
+    }
+  }
+
   async createUser(form: Record<string, string>) {
     const fullName = `${form['name']} ${form['lastname']}`;
-    const isAdmin = form['role'].toUpperCase() === 'ADMIN';
-    const email = isAdmin ? form['email'] : `${form['name'].toLowerCase()}.${form['lastname'].toLowerCase()}@gtu.com`;
+    const role = form['role'].toUpperCase();
+    const email = role === 'ADMIN' && form['email']
+      ? form['email']
+      : `${form['name'].toLowerCase()}.${form['lastname'].toLowerCase()}@gtu.com`;
+    const password = form['password'];
+
+    if (!password || password.trim().length < 6) {
+      throw new Error('La contraseña es obligatoria y debe tener al menos 6 caracteres');
+    }
 
     const newUser: any = {
       Nombre: fullName,
       Correo: email,
-      Rol: form['role'].toUpperCase()
+      Rol: role
     };
 
     try {
-      // Si es administrador, registrar en Firebase Auth para que pueda iniciar sesión
-      if (isAdmin && form['password']) {
-        // Guardamos la referencia del usuario actual antes de crear el nuevo
-        const currentUser = this.auth.currentUser;
+      if (!this.auth.currentUser) {
+        throw new Error('No hay una sesión de administrador activa');
+      }
 
-        // Registrar en Firebase Authentication (esto es lo que permite el login)
-        await createUserWithEmailAndPassword(this.auth, email, form['password']);
+      const userCredential = await createUserWithEmailAndPassword(this.secondaryAuth, email, password);
+      const uid = userCredential.user.uid;
 
-        // Guardar hash en Firestore solo como referencia (no se usa para autenticar)
-        const hashedPassword = await this.hashPassword(form['password']);
-        newUser.Contrasena = hashedPassword;
+      try {
+        await setDoc(doc(this.firestore, 'Usuarios', uid), {
+          ...newUser,
+          Contrasena: password,
+        });
+      } catch (persistError) {
+        await userCredential.user.delete();
+        throw persistError;
+      }
 
-        // IMPORTANTE: createUserWithEmailAndPassword cambia la sesión activa al nuevo usuario.
-        // Re-autenticamos al superadmin/admin que estaba logueado.
-        if (currentUser) {
-          // Forzamos la recarga del token del usuario original
-          await this.auth.updateCurrentUser(currentUser);
+      await this.signOutSecondaryAuthQuietly();
+
+      console.info('[GtuUsersService] Usuario creado exitosamente en Firebase');
+      const roleText = role === 'ADMIN' ? 'Administrador' : 'Conductor';
+      this.notificationService.logChange('CREATE', `Se creó el usuario "${fullName}" como ${roleText}`);
+    } catch (error: any) {
+      // Si la cuenta Auth ya existe pero no está en Firestore, la recuperamos con la contraseña ingresada.
+      if (error?.code === 'auth/email-already-in-use') {
+        const existingFirestoreUser = this.users().find(
+          u => (u.email || '').toLowerCase() === email.toLowerCase()
+        );
+
+        if (existingFirestoreUser) {
+          throw new Error('Ya existe un usuario en el panel con ese correo.');
+        }
+
+        try {
+          const existingCredential = await signInWithEmailAndPassword(this.secondaryAuth, email, password);
+          await setDoc(doc(this.firestore, 'Usuarios', existingCredential.user.uid), {
+            ...newUser,
+            Contrasena: password,
+          });
+          await this.signOutSecondaryAuthQuietly();
+          this.notificationService.logChange('CREATE', `Se restauró el usuario "${fullName}" desde una cuenta existente`);
+          return;
+        } catch {
+          await this.signOutSecondaryAuthQuietly();
+          throw new Error('El correo ya existe en autenticación. Use la misma contraseña anterior o cambie el correo.');
         }
       }
 
-      await addDoc(this.usersCollection, newUser);
-      console.info('[GtuUsersService] Usuario creado exitosamente en Firebase');
-      const roleText = form['role'].toUpperCase() === 'ADMIN' ? 'Administrador' : 'Conductor';
-      this.notificationService.logChange('CREATE', `Se creó el usuario "${fullName}" como ${roleText}`);
-    } catch (error: any) {
       console.error('[GtuUsersService] Error al crear usuario:', error);
       // Si el error es de Firebase Auth (email ya registrado, etc.)
       if (error.code === 'auth/email-already-in-use') {
@@ -122,12 +181,41 @@ export class GtuUsersService {
     }
 
     try {
+      if (!userObj) {
+        throw new Error('No se encontró el usuario a eliminar en memoria.');
+      }
+
+      await this.deleteAuthAccountForUser(userObj);
+
+      const assignmentRef = doc(this.firestore, `Asignaciones/${id.toString()}`);
+      const assignmentSnap = await getDoc(assignmentRef);
+      const batch = writeBatch(this.firestore);
+
+      if (assignmentSnap.exists()) {
+        const assignmentData = assignmentSnap.data() as Record<string, unknown>;
+        const busId = typeof assignmentData['idBus'] === 'string' ? assignmentData['idBus'] : '';
+
+        batch.delete(assignmentRef);
+
+        if (busId) {
+          const busRef = doc(this.firestore, `Buses/${busId}`);
+          batch.update(busRef, {
+            routeId: '',
+            driverId: '',
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+
       const userDocRef = doc(this.firestore, `Usuarios/${id.toString()}`);
-      await deleteDoc(userDocRef);
+      batch.delete(userDocRef);
+      await batch.commit();
+
       console.info('[GtuUsersService] Usuario eliminado de Firebase');
-      this.notificationService.logChange('DELETE', `Se eliminó el usuario "${userName}"`);
-    } catch (error) {
+      await this.notificationService.logChange('DELETE', `Se eliminó el usuario "${userName}"`);
+    } catch (error: any) {
       console.error('[GtuUsersService] Error al eliminar usuario:', error);
+      throw error;
     }
   }
 

@@ -40,6 +40,12 @@ export class SideMenuOptionsComponent {
       style: ''
     },
     {
+      icon: 'fa-solid fa-bus-simple',
+      label: 'Buses',
+      route: '/dashboard/buses',
+      style: ''
+    },
+    {
       icon: 'fa-solid fa-route',
       label: 'Asignar Conductor',
       route: '/dashboard/assign-driver',

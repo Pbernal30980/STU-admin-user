@@ -1,0 +1,6 @@
+<app-header [title]="'Buses'"/>
+<app-show-form [form]="busesForm()" [list]="service.buses()" [titleForm]="'Crear Bus'" [titleList]="'Lista de Buses'"
+  [editTitle]="'Editar Bus'" [isEditing]="isEditing()" (deleteItem)="service.deleteBus($event)"
+  (itemToEdit)="service.busSelectedToEdit($event)" (createItem)="createBus($event)" (editIem)="editBus($event)" [showFilter]="false"
+  (clearItemToEdit)="resetForm()"
+/>

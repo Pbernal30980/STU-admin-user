@@ -1,5 +1,5 @@
 import { Component,input, output, signal } from "@angular/core";
-import { Routes, Stops, User } from "../../interfaces/models.interface";
+import { Bus, Routes, Stops, User } from "../../interfaces/models.interface";
 import { ConfirmModalComponent } from "../confirm-modal/confirm-modal.component";
 import { CommonModule } from "@angular/common";
 import { FiltersComponent } from "../filters/filters.component";
@@ -14,8 +14,8 @@ import { InfoModalComponent } from "../infoModal/infoModal.component";
 export class ToLisComponent {
   reportsOpen = false;
   openForm = output<void>();
-  itemToEdit = output<Stops | Routes | User>();
-  itemSelected = output<Stops | Routes | User>();
+  itemToEdit = output<Stops | Routes | User | Bus>();
+  itemSelected = output<Stops | Routes | User | Bus>();
   deleteItem = output<string | number>();
   currentRole = localStorage.getItem('userRole');
   currentUserEmail = localStorage.getItem('userName');
@@ -27,7 +27,7 @@ export class ToLisComponent {
 
   isEdit = signal(false);
   showModal = signal(false);
-  itemChosen = signal<null | Stops | Routes | User>(null);
+  itemChosen = signal<null | Stops | Routes | User | Bus>(null);
 
   filter = input<boolean>(false);
   selectedFilters = signal<string[]>([]);
@@ -52,25 +52,42 @@ export class ToLisComponent {
     return Object.keys(obj);
   }
 
-  openModal(item: Stops | Routes | User) {
+  openModal(item: Stops | Routes | User | Bus) {
     this.itemChosen.set(item);
     this.showModal.set(true);
   }
 
-  selectItem(item: Stops | Routes | User) {
+  selectItem(item: Stops | Routes | User | Bus) {
     if (this.titlePage() === 'Lista de Rutas') {
       this.itemSelected.emit(item);
     }
   }
 
-  isSelectedItem(item: Stops | Routes | User): boolean {
+  isSelectedItem(item: Stops | Routes | User | Bus): boolean {
     return this.selectedItemId() === item.id;
   }
 
-  openInfoModal(item: Stops | Routes | User) {
+  openInfoModal(item: Stops | Routes | User | Bus) {
     this.itemChosen.set(item);
     this.showInfoModal.set(true);
   }
+
+  itemLabel(item: Stops | Routes | User | Bus | null | undefined): string {
+    if (!item) {
+      return '';
+    }
+
+    if ('name' in item && typeof item.name === 'string') {
+      return item.name;
+    }
+
+    if ('plate' in item && typeof item.plate === 'string') {
+      return item.plate;
+    }
+
+    return item.id?.toString() ?? '';
+  }
+
   closeModal() {
     this.showModal.set(false);
     this.showInfoModal.set(false);

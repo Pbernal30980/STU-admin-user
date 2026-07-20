@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "demo-stu-driver-mobile",
+    "prod": "stu-admin-user-prod"
+  },
+  "targets": {}
+}

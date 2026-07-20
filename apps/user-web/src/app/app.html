@@ -74,31 +74,50 @@
 		</div>
 
 		<div class="sheet-summary">
-			<div>
+			<div class="sheet-summary-main">
 				<p class="sheet-kicker">Explora las rutas</p>
-				<h2>{{ selectedRoute()?.name || 'Selecciona una ruta' }}</h2>
-				<p class="sheet-summary-copy">
-					{{ selectedRoute() ? 'Mostrando solo la ruta elegida' : (mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa') }}
-				</p>
-			</div>
-
-			<div class="sheet-metrics">
-				<span>{{ visibleRoutesCount() }} visibles</span>
-				<span>{{ mapRoutesCount() }} en mapa</span>
-				<span>{{ searchQuery() ? 'Filtradas' : 'Todas' }}</span>
+				@if (!selectedRoute()) {
+					<h2>Selecciona una ruta</h2>
+				}
+				@if (selectedRoute(); as route) {
+					<div class="selected-route-compact">
+						<div class="selected-route-compact-item">
+							<span class="selected-route-label">Próxima estación</span>
+							@if (selectedRoutePrimaryBus(); as primaryBus) {
+								<strong>{{ primaryBus.nextStopName }}</strong>
+							} @else {
+								<strong>Sin estación próxima</strong>
+							}
+						</div>
+						<div class="selected-route-compact-item">
+							<span class="selected-route-label">ETA</span>
+							<strong>{{ isRouteEnabled(route) && getRouteEtaLabel(route) ? getRouteEtaLabel(route) : 'Sin ETA' }}</strong>
+						</div>
+						<div class="selected-route-compact-item">
+							<span class="selected-route-label">Ruta seleccionada</span>
+							<strong>{{ route.name }}</strong>
+						</div>
+					</div>
+				} @else {
+					<p class="sheet-summary-copy">
+						{{ mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa' }}
+					</p>
+				}
 			</div>
 		</div>
 
-		<div class="sheet-cta" [class.is-expanded]="panelExpanded()">
-			<span class="sheet-cta-icon" aria-hidden="true">{{ panelExpanded() ? '↓' : '↑' }}</span>
-			<div class="sheet-cta-copy-wrap">
-				<p class="sheet-cta-title">{{ panelExpanded() ? 'Desliza hacia abajo para contraer' : 'Desliza o toca para ver el listado' }}</p>
-				<p class="sheet-cta-copy">{{ panelExpanded() ? 'Mantén el dedo o el mouse sobre el tirador para plegar el panel.' : 'Arrastra desde el tirador superior para abrir más rutas.' }}</p>
+		@if (panelExpanded()) {
+			<div class="sheet-cta is-expanded">
+				<span class="sheet-cta-icon" aria-hidden="true">↓</span>
+				<div class="sheet-cta-copy-wrap">
+					<p class="sheet-cta-title">Desliza hacia abajo para contraer</p>
+					<p class="sheet-cta-copy">Mantén el dedo o el mouse sobre el tirador para plegar el panel.</p>
+				</div>
 			</div>
-		</div>
+		}
 
 		<div class="sheet-body">
-			@if (locationMessage()) {
+			@if (locationMessage() && shouldShowLocationBanner()) {
 				<div class="location-banner" [class.is-error]="locationStatus() === 'error'">
 					<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'"></span>
 					<p>{{ locationMessage() }}</p>
@@ -110,7 +129,7 @@
 					<div class="spinner"></div>
 					<p>Cargando rutas en tiempo real...</p>
 				</div>
-			} @else {
+			} @else if (!selectedRoute() || panelExpanded()) {
 				@if (selectedRoute(); as route) {
 					<article class="selected-route-panel">
 						<div class="selected-route-header">
@@ -123,11 +142,29 @@
 						</div>
 
 						<div class="route-badges">
-							<span class="eta-pill">ETA {{ formatEta(route.etaLabel) }}</span>
-							<span class="status-pill" [class.is-active]="route.isActive">
-								{{ route.isActive ? 'Activa' : 'Inactiva' }}
+							@if (isRouteEnabled(route) && getRouteEtaLabel(route); as selectedEta) {
+								<span class="eta-pill">ETA {{ selectedEta }}</span>
+							}
+							<span class="status-pill" [class.is-active]="isRouteEnabled(route)">
+								{{ getRouteEnabledLabel(route) }}
 							</span>
 						</div>
+
+						@if (!selectedRouteHasActiveBuses()) {
+							<div class="empty-state compact">
+								<p>Ruta no habilitada: no hay buses activos reportando ubicación.</p>
+							</div>
+						} @else {
+							<div class="selected-stops">
+								@for (bus of selectedRouteActiveBuses(); track bus.plate) {
+									<div class="stop-chip">
+										<strong>Bus {{ bus.plate }}</strong>
+										<span>Siguiente parada: {{ bus.nextStopName }}</span>
+										<span>ETA aprox: {{ bus.etaMinutes !== null ? (bus.etaMinutes + ' min') : 'Sin dato' }}</span>
+									</div>
+								}
+							</div>
+						}
 
 						@if (selectedStops().length) {
 							<div class="selected-stops">
@@ -167,7 +204,9 @@
 								</div>
 
 								<div class="route-meta">
-									<span class="eta-pill">{{ formatEta(route.etaLabel) }}</span>
+									@if (isRouteEnabled(route) && getRouteEtaLabel(route); as activeEta) {
+										<span class="eta-pill">{{ activeEta }}</span>
+									}
 									<span class="status-dot active"></span>
 								</div>
 							</button>
@@ -195,7 +234,6 @@
 									</div>
 
 									<div class="route-meta">
-										<span class="eta-pill">{{ formatEta(route.etaLabel) }}</span>
 										<span class="status-dot inactive"></span>
 									</div>
 								</button>
@@ -207,6 +245,10 @@
 						<p>No hay rutas que coincidan con la búsqueda.</p>
 					</div>
 				}
+			} @else {
+				<div class="empty-state compact selected-route-collapsed-hint">
+					<p>Ruta seleccionada. Desliza hacia arriba para ver buses y paradas.</p>
+				</div>
 			}
 		</div>
 	</section>

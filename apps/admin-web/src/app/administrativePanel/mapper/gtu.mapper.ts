@@ -46,6 +46,8 @@ export class GtuMapper{
         id: item.id.toString(),
         driverId: item.driverId.toString(),
         routeId: item.routeId.toString(),
+        busId: item.busId?.toString() || '',
+        isActive: true,
       }
   }
   static mapDataAssignDriverToAssignDriverArray(items : DataAssignDriver[]): AssignDriver[] {

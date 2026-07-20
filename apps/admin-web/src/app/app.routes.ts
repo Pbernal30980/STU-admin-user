@@ -38,6 +38,11 @@ export const appRoutes: Route[] = [
     redirectTo: 'dashboard/assign-driver'
   },
   {
+    path: 'buses-page',
+    pathMatch: 'full',
+    redirectTo: 'dashboard/buses'
+  },
+  {
     path: 'neighborhoods-page',
     pathMatch: 'full',
     redirectTo: 'dashboard/neighborhoods'
@@ -67,6 +72,10 @@ export const appRoutes: Route[] = [
       {
         path: 'assign-driver',
         loadComponent: () => import('./administrativePanel/pages/assign-driver-page/assign-driver-page.component')
+      },
+      {
+        path: 'buses',
+        loadComponent: () => import('./administrativePanel/pages/buses-page/buses-page.component')
       },
       {
         path: 'neighborhoods',

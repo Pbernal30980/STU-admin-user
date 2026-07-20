@@ -4,6 +4,7 @@ import { SelectedItemRouteOrDriverComponent } from "./selected-item-route-or-dri
 import { GtuRoutesService } from '../../services/gtu-routes.service';
 import { GtuUsersService } from '../../services/gtu-users.service';
 import { GtuAssignDriverService } from '../../services/gtu-assign-driver.service';
+import { GtuBusesService } from '../../services/gtu-buses.service';
 
 @Component({
   selector: 'app-assign-driver',
@@ -15,21 +16,27 @@ export default class AssignDriverPageComponent {
   serviceRoute = inject(GtuRoutesService);
   serviceUser = inject(GtuUsersService);
   serviceAssignDriver = inject(GtuAssignDriverService);
+  serviceBus = inject(GtuBusesService);
 
-  createDriverAssignmet() {
+  async createDriverAssignmet() {
     const routeId = this.serviceRoute.routeSelected()?.id;
     const driverId = this.serviceUser.userSelected()?.id;
+    const busId = this.serviceBus.busSelected()?.id;
 
-    if (!routeId || !driverId) {
-      console.warn('[AssignDriverPageComponent] Debe seleccionar una ruta y un conductor');
+    if (!routeId || !driverId || !busId) {
+      console.warn('[AssignDriverPageComponent] Debe seleccionar una ruta, un conductor y un bus');
       return;
     }
 
-    this.serviceAssignDriver.createDriverAssignment(routeId, driverId);
-    
-    // Limpiar selecciones una vez creadas
+    const created = await this.serviceAssignDriver.createDriverAssignment(routeId, driverId, busId);
+
+    if (!created) {
+      return;
+    }
+
     this.serviceRoute.clearRouteSelected();
     this.serviceUser.clearUserSelected();
+    this.serviceBus.clearBusSelected();
   }
   getRouteNameById(routeId: string): string | undefined {
     const route = this.serviceRoute.routes()?.find((route) => route.id === routeId);
@@ -41,7 +48,12 @@ export default class AssignDriverPageComponent {
     return user ? user.name : undefined;
   }
 
-  deleteAssignment(assignmentId: string) {
-    this.serviceAssignDriver.deleteDriverAssignment(assignmentId);
+  getBusNameById(busId: string): string | undefined {
+    const bus = this.serviceBus.buses()?.find((bus) => bus.id === busId);
+    return bus ? bus.plate : undefined;
+  }
+
+  async deleteAssignment(assignmentId: string) {
+    await this.serviceAssignDriver.deleteDriverAssignment(assignmentId);
   }
 }

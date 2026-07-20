@@ -47,7 +47,9 @@ export class FormsComponent {
     const formValues: Record<string, string> = {};
     this.inputs().forEach((input, index) => {
       const inputElement = input.nativeElement;
-      formValues[this.form()[index].id] = inputElement.value;
+      formValues[this.form()[index].id] = inputElement.type === 'checkbox'
+        ? String(inputElement.checked)
+        : inputElement.value;
     });
 
     for (const [key, value] of Object.entries(formValues)) {
@@ -78,7 +80,11 @@ export class FormsComponent {
 
     this.inputs().forEach((input) => {
       const inputElement = input.nativeElement;
-      inputElement.value = '';
+      if (inputElement.type === 'checkbox') {
+        inputElement.checked = false;
+      } else {
+        inputElement.value = '';
+      }
     });
   }
 

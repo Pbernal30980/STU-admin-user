@@ -18,7 +18,7 @@
     <div class="w-full relative">
       <div class="w-full my-2 flex relative">
         <div class="flex flex-auto flex-wrap"></div>
-        <input [value]="selected() || ''" [placeholder]="title() === 'Rutas' ? 'Seleccionar Ruta...' : 'Seleccionar Conductor...'"
+        <input [value]="selected() || ''" [placeholder]="title() === 'Rutas' ? 'Seleccionar Ruta...' : title() === 'Conductores' ? 'Seleccionar Conductor...' : 'Seleccionar Bus...'"
           class="soft-input pr-10 cursor-pointer" readonly (click)="toggleDropdown()">
         <div class="absolute right-0 top-0 bottom-0 text-stu-text/50 w-10 flex items-center justify-center border-l border-stu-border">
           <button (click)="toggleDropdown()"
@@ -39,7 +39,7 @@
         <div class="cursor-pointer w-full border-b border-stu-border/50 last:border-0 hover:bg-stu-input transition-colors">
           <div class="flex w-full items-center p-3 relative">
             <div class="w-full items-center flex">
-              <div (click)="selectItem(item)" class="w-full text-stu-text font-medium">{{item.name}}</div>
+              <div (click)="selectItem(item)" class="w-full text-stu-text font-medium">{{itemLabel(item)}}</div>
             </div>
           </div>
         </div>

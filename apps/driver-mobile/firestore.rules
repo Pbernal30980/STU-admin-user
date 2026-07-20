@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ============ HELPERS ============
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isDriver(uid) {
+      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'DRIVER';
+    }
+    function isAdmin(uid) {
+      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'ADMIN';
+    }
+    function isOwnerOrAdmin(uid) {
+      return isAuthenticated() && (request.auth.uid == uid || isAdmin(request.auth.uid));
+    }
+    
+    // Helper: verifica que el driverUid tenga asignado el busId
+    function isAssignedToBus(driverUid, busId) {
+      return exists(/databases/$(database)/documents/Asignaciones/$(driverUid)) &&
+             get(/databases/$(database)/documents/Asignaciones/$(driverUid)).data.idBus == busId &&
+             get(/databases/$(database)/documents/Asignaciones/$(driverUid)).data.idConductor == driverUid;
+    }
+    
+    // ============ USUARIOS (existente) ============
+    match /Usuarios/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+    }
+    
+    // ============ RUTAS (existente) ============
+    match /Rutas/{routeId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+    }
+    
+    // ============ PARADAS (existente) ============
+    match /Paradas/{stopId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+    }
+    
+    // ============ ASIGNACIONES (operativa) ============
+    match /Asignaciones/{driverUid} {
+      allow read: if isAuthenticated() && 
+        (isAdmin(request.auth.uid) || driverUid == request.auth.uid);
+      allow create, update, delete: if isAdmin(request.auth.uid);
+      
+      allow create, update: if request.resource.data.keys().hasAll(['idConductor', 'idRuta', 'idBus', 'isActive']) &&
+        request.resource.data.idConductor == driverUid &&
+        request.resource.data.idRuta is string &&
+        request.resource.data.idBus is string &&
+        request.resource.data.isActive is bool;
+    }
+    
+    // ============ BUSES (catálogo físico) ============
+    match /Buses/{busId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+
+      allow create, update: if request.resource.data.keys().hasAll(['plate', 'model', 'capacity', 'isActive']) &&
+        request.resource.data.plate is string &&
+        request.resource.data.model is string &&
+        request.resource.data.capacity is number &&
+        request.resource.data.isActive is bool;
+    }
+    
+    // ============ UBICACIONES ACTIVAS (mobile escribe) ============
+    match /ubicaciones_activas/{busId} {
+      allow write: if isAuthenticated() && 
+        isDriver(request.auth.uid) &&
+        isAssignedToBus(request.auth.uid, busId);
+      
+      allow read: if isAuthenticated();
+      
+      allow create, update: if request.resource.data.keys().hasAll(['latitud', 'longitud', 'timestamp']) &&
+        request.resource.data.latitud is number &&
+        request.resource.data.longitud is number &&
+        request.resource.data.timestamp is timestamp &&
+        request.resource.data.latitud >= -90 && request.resource.data.latitud <= 90 &&
+        request.resource.data.longitud >= -180 && request.resource.data.longitud <= 180;
+    }
+    
+    // ============ BARRIOS (existente) ============
+    match /Barrios/{barrioId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+    }
+    
+    // ============ NOTIFICACIONES (existente) ============
+    match /Notificaciones/{notifId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin(request.auth.uid);
+    }
+    
+    // ============ DENEGAR TODO LO DEMÁS ============
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,6 +2,66 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDriver(uid) {
+      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'DRIVER';
+    }
+
+    function isAdmin(uid) {
+      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'ADMIN';
+    }
+
+    function isAssignedToBus(driverUid, busId) {
+      return exists(/databases/$(database)/documents/Asignaciones/$(driverUid)) &&
+             get(/databases/$(database)/documents/Asignaciones/$(driverUid)).data.idBus == busId &&
+             get(/databases/$(database)/documents/Asignaciones/$(driverUid)).data.idConductor == driverUid;
+    }
+
+    match /Usuarios/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /Rutas/{routeId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /Paradas/{stopId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /Asignaciones/{driverUid} {
+      allow read: if isAuthenticated() && (isAdmin(request.auth.uid) || driverUid == request.auth.uid);
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /Buses/{busId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /ubicaciones_activas/{busId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isDriver(request.auth.uid) && isAssignedToBus(request.auth.uid, busId);
+    }
+
+    match /Barrios/{barrioId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
+    match /Notificaciones/{notifId} {
+      allow read: if isAuthenticated();
+      allow create, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

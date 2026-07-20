@@ -21,7 +21,7 @@
       (click)="selectItem(item)">
       <div class="flex items-center space-x-2">
 
-        <span class="text-stu-text font-medium">{{item.name}}</span>
+        <span class="text-stu-text font-medium">{{itemLabel(item)}}</span>
       </div>
 
       <div class="flex space-x-2">
@@ -61,7 +61,7 @@
 @if (showModal()) {
 <app-confirm-modal [message]="this.isEdit() ? '¿Está seguro de que desea editar el elemento' :
     '¿Está seguro de que desea eliminar el elemento'" [title]=" this.isEdit() ? 'Confirmar Edicion' :
-    'Confirmar Eliminación'" [itemName]="itemChosen()!.name" [buttonMessage]="this.isEdit() ? 'Editar' :'Eliminar'"
+    'Confirmar Eliminación'" [itemName]="itemLabel(itemChosen())" [buttonMessage]="this.isEdit() ? 'Editar' :'Eliminar'"
   [colorButton]="this.isEdit() ? 'blue' :'red'" [toastMessage]="this.isEdit() ? 'Elemento editado correctamente'
     : 'Elemento eliminado correctamente'" (closeModal)="closeModal()" (confirm)="confirmModal()">
 </app-confirm-modal>
@@ -69,7 +69,7 @@
 
 @if(showInfoModal()){
   <app-info-modal
-   [itemName]="itemChosen()!.name"
+  [itemName]="itemLabel(itemChosen())"
     [item]="itemChosen()"
     (closeModal)="closeModal()"
   />

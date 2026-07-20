@@ -85,18 +85,29 @@ export default class UsersPageComponent {
           error: this.roleError
         }
       ];
-    } else {
-      return [
-        ...baseForm,
-        {
-          title: 'Rol del usuario (DRIVER, ADMIN)',
-          type: 'text',
-          id: 'role',
-          value: this.roleValue,
-          error: this.roleError
-        }
-      ];
     }
+
+    return [
+      ...baseForm,
+      {
+        title: 'Contraseña',
+        type: 'password',
+        id: 'password',
+        value: this.passwordValue,
+        error: this.passwordError,
+        validation: (val: string) => {
+          return val.trim() === '' ? 'La contraseña es obligatoria' :
+                 val.length < 6 ? 'La contraseña debe tener al menos 6 caracteres' : null;
+        }
+      },
+      {
+        title: 'Rol del usuario (DRIVER, ADMIN)',
+        type: 'text',
+        id: 'role',
+        value: this.roleValue,
+        error: this.roleError
+      }
+    ];
   });
 
   async createUser(formValues: Record<string, string>) {

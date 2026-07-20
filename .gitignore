@@ -61,6 +61,18 @@ ios/
 .firebase/
 firebase-debug.log*
 
+# Android/Gradle local artifacts
+.gradle/
+.kotlin/
+.artifacts/
+local.properties
+gradle/local.properties
+**/gradle/gradle-daemon-jvm.properties
+*.iml
+
+# Firebase emulator exports
+**/firebase-export-*/
+
 # Firebase Functions build output
 functions/lib/
 

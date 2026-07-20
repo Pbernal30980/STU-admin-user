@@ -80,6 +80,7 @@ export interface DataAssignDriver {
   id:            number;
   driverId:      number;
   routeId:       number;
+  busId?:        number;
   currentStopId: number;
   latestStopId:  number;
   nextStopId:    number;

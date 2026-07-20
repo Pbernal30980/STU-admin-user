@@ -1,0 +1,3 @@
+[
+  { "id": "bus-001", "plate": "ABC-123", "routeId": "ruta-centro", "driverId": "driver001", "isActive": true, "capacity": 45, "model": "Mercedes OH1621", "year": 2022 }
+]

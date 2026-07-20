@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">STU Driver Mobile</string>
+    <string name="login_title">Iniciar Sesión</string>
+    <string name="email_hint">Correo electrónico</string>
+    <string name="password_hint">Contraseña</string>
+    <string name="btn_login">Entrar</string>
+    <string name="tracking_start">Iniciar Tracking</string>
+    <string name="tracking_stop">Detener Tracking</string>
+    <string name="bus_info">Bus: %s</string>
+    <string name="route_info">Ruta: %s</string>
+    <string name="status_tracking_active">TRACKING ACTIVO</string>
+    <string name="status_tracking_inactive">TRACKING DETENIDO</string>
+</resources>

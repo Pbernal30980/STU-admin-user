@@ -1,0 +1,14 @@
+<resources>
+    <color name="stu_primary">#8B9BFF</color>
+    <color name="stu_bg">#0B1220</color>
+    <color name="stu_panel">#111827</color>
+    <color name="stu_accent">#F87171</color>
+    <color name="stu_text">#E5E7EB</color>
+    <color name="stu_border">#334155</color>
+    <color name="stu_input">#1F2937</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="green_500">#22C55E</color>
+    <color name="red_500">#F87171</color>
+    <color name="blue_500">#60A5FA</color>
+</resources>

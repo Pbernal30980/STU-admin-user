@@ -1,0 +1,5 @@
+[
+  { "id": "parada-1", "Nombre": "Terminal Centro", "Latitud": 4.0847, "Longitud": -76.1954, "BarrioId": "centro", "Orden": 1, "TiempoEstimado": 0 },
+  { "id": "parada-2", "Nombre": "Plaza Mayor", "Latitud": 4.0892, "Longitud": -76.2011, "BarrioId": "centro", "Orden": 2, "TiempoEstimado": 5 },
+  { "id": "parada-3", "Nombre": "Universidad", "Latitud": 4.0945, "Longitud": -76.2089, "BarrioId": "universidad", "Orden": 3, "TiempoEstimado": 10 }
+]

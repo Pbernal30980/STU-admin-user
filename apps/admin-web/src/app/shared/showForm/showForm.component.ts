@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { ToLisComponent } from "../../administrativePanel/components/list/list-component";
 import { FormsComponent } from "../../administrativePanel/components/forms/forms.component";
-import type { Form, Routes, Stops, User, Neighborhood } from '../../administrativePanel/interfaces/models.interface';
+import type { Bus, Form, Routes, Stops, User, Neighborhood } from '../../administrativePanel/interfaces/models.interface';
 
 @Component({
   selector: 'app-show-form',
@@ -20,7 +20,7 @@ export class ShowFormComponent {
   isEditing = input.required<boolean>();
   deleteItem = output<string | number>();
   form = input.required<Form[]>();
-  list = input.required<Stops[] | Routes[] | User[] | Neighborhood[]>();
+  list = input.required<Stops[] | Routes[] | User[] | Bus[] | Neighborhood[]>();
   bandera = input<string>();
   showMapSelector = input<boolean>(false);
   selectedLat = input<number | null>(null);
