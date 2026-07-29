@@ -196,7 +196,7 @@ class LocationForegroundService : Service() {
             Timber.e(e, "Error removing location updates")
         }
 
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         Timber.d("Location tracking stopped")
     }

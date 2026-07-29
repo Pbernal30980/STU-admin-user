@@ -9,6 +9,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
+import java.time.Instant
 
 class FirestoreAssignmentDataSource {
 
@@ -19,7 +20,7 @@ class FirestoreAssignmentDataSource {
         return when (value) {
             is java.util.Date -> value
             is Timestamp -> value.toDate()
-            is String -> runCatching { java.util.Date.parse(value) }.getOrNull()?.let { java.util.Date(it) }
+            is String -> runCatching { Instant.parse(value) }.getOrNull()?.let { java.util.Date.from(it) }
             else -> null
         }
     }

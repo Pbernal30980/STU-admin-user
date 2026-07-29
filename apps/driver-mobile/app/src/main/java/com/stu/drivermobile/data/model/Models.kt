@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import com.google.firebase.firestore.PropertyName
 import kotlinx.parcelize.Parcelize
 import java.util.Date
+import kotlin.jvm.JvmSuppressWildcards
 
 @Entity(tableName = "routes")
 data class Route(
@@ -17,7 +18,7 @@ data class Route(
     @PropertyName("HoraFin") var horaFin: String = "",
     @PropertyName("Activa") var activa: Boolean = false,
     @PropertyName("ParadasOrdenadas") var paradasOrdenadas: List<String> = emptyList(),
-    @PropertyName("Camino") var camino: List<List<Double>> = emptyList(),
+    @PropertyName("Camino") var camino: List<@JvmSuppressWildcards List<Double>> = emptyList(),
     @PropertyName("Estado") var estado: String = "draft"
 ) {
     @Ignore @PropertyName("isCached") var isCached: Boolean = false

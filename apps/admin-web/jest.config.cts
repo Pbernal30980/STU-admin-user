@@ -13,6 +13,14 @@ module.exports = {
     ],
   },
   transformIgnorePatterns: ['node_modules/(?!.*\\.mjs$)'],
+  coverageThreshold: {
+    global: {
+      branches: 20,
+      functions: 22,
+      lines: 30,
+      statements: 30,
+    },
+  },
   snapshotSerializers: [
     'jest-preset-angular/build/serializers/no-ng-attributes',
     'jest-preset-angular/build/serializers/ng-snapshot',

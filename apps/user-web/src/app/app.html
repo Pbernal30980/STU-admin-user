@@ -35,9 +35,10 @@
 			<input
 				type="search"
 				class="soft-input search-input"
-				placeholder="Buscar ruta por nombre, descripción o ETA"
+				placeholder="Buscar ruta por nombre, descripcion o parada"
 				[value]="searchQuery()"
 				(input)="setSearchQuery(searchInput.value)"
+				(focus)="showSearchResults()"
 				#searchInput
 				aria-label="Buscar rutas"
 			/>
@@ -73,37 +74,52 @@
 			<div class="sheet-handle" aria-hidden="true"></div>
 		</div>
 
-		<div class="sheet-summary">
+		<div class="sheet-summary" [class.is-searching]="searchModeActive()">
 			<div class="sheet-summary-main">
-				<p class="sheet-kicker">Explora las rutas</p>
-				@if (!selectedRoute()) {
-					<h2>Selecciona una ruta</h2>
-				}
-				@if (selectedRoute(); as route) {
-					<div class="selected-route-compact">
-						<div class="selected-route-compact-item">
-							<span class="selected-route-label">Próxima estación</span>
-							@if (selectedRoutePrimaryBus(); as primaryBus) {
-								<strong>{{ primaryBus.nextStopName }}</strong>
-							} @else {
-								<strong>Sin estación próxima</strong>
-							}
-						</div>
-						<div class="selected-route-compact-item">
-							<span class="selected-route-label">ETA</span>
-							<strong>{{ isRouteEnabled(route) && getRouteEtaLabel(route) ? getRouteEtaLabel(route) : 'Sin ETA' }}</strong>
-						</div>
-						<div class="selected-route-compact-item">
-							<span class="selected-route-label">Ruta seleccionada</span>
-							<strong>{{ route.name }}</strong>
-						</div>
-					</div>
+				@if (searchModeActive()) {
+					<p class="sheet-kicker">Resultados de busqueda</p>
+					<h2>{{ searchResultsCount() }} {{ searchResultsCount() === 1 ? 'ruta encontrada' : 'rutas encontradas' }}</h2>
+					<p class="sheet-summary-copy">Consulta por nombre, descripcion o parada y toca una ruta para verla en el mapa.</p>
 				} @else {
-					<p class="sheet-summary-copy">
-						{{ mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa' }}
-					</p>
+					<p class="sheet-kicker">Explora las rutas</p>
+					@if (!selectedRoute()) {
+						<h2>Selecciona una ruta</h2>
+					}
+					@if (selectedRoute(); as route) {
+						<div class="selected-route-compact">
+							<div class="selected-route-compact-item">
+								<span class="selected-route-label">Proxima estacion</span>
+								@if (selectedRoutePrimaryBus(); as primaryBus) {
+									<strong>{{ primaryBus.nextStopName }}</strong>
+								} @else {
+									<strong>Sin estacion proxima</strong>
+								}
+							</div>
+							<div class="selected-route-compact-item">
+								<span class="selected-route-label">ETA</span>
+								<strong>{{ isRouteEnabled(route) && getRouteEtaLabel(route) ? getRouteEtaLabel(route) : 'Sin ETA' }}</strong>
+							</div>
+							<div class="selected-route-compact-item">
+								<span class="selected-route-label">Ruta seleccionada</span>
+								<strong>{{ route.name }}</strong>
+							</div>
+						</div>
+					} @else {
+						<p class="sheet-summary-copy">
+							{{ mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa' }}
+						</p>
+					}
 				}
 			</div>
+
+			@if (searchModeActive()) {
+				<button type="button" class="search-back-button" (click)="restorePanelContent()" aria-label="Volver a la informacion del panel">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M10.8 5.3a1 1 0 0 1 0 1.4L6.41 11.1H20a1 1 0 1 1 0 2H6.41l4.39 4.4a1 1 0 1 1-1.42 1.4l-6.09-6.1a1.13 1.13 0 0 1 0-1.6l6.09-6.1a1 1 0 0 1 1.42 0Z"/>
+					</svg>
+					<span>Volver</span>
+				</button>
+			}
 		</div>
 
 		@if (panelExpanded()) {
@@ -117,138 +133,189 @@
 		}
 
 		<div class="sheet-body">
-			@if (locationMessage() && shouldShowLocationBanner()) {
-				<div class="location-banner" [class.is-error]="locationStatus() === 'error'">
-					<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'"></span>
-					<p>{{ locationMessage() }}</p>
-				</div>
-			}
-
-			@if (loading()) {
-				<div class="empty-state">
-					<div class="spinner"></div>
-					<p>Cargando rutas en tiempo real...</p>
-				</div>
-			} @else if (!selectedRoute() || panelExpanded()) {
-				@if (selectedRoute(); as route) {
-					<article class="selected-route-panel">
-						<div class="selected-route-header">
-							<div>
-								<p class="selected-route-kicker">Ruta seleccionada</p>
-								<h3>{{ route.name }}</h3>
-							</div>
-
-							<button type="button" class="clear-selection" (click)="clearSelection()">Limpiar</button>
-						</div>
-
-						<div class="route-badges">
-							@if (isRouteEnabled(route) && getRouteEtaLabel(route); as selectedEta) {
-								<span class="eta-pill">ETA {{ selectedEta }}</span>
-							}
-							<span class="status-pill" [class.is-active]="isRouteEnabled(route)">
-								{{ getRouteEnabledLabel(route) }}
-							</span>
-						</div>
-
-						@if (!selectedRouteHasActiveBuses()) {
-							<div class="empty-state compact">
-								<p>Ruta no habilitada: no hay buses activos reportando ubicación.</p>
-							</div>
-						} @else {
-							<div class="selected-stops">
-								@for (bus of selectedRouteActiveBuses(); track bus.plate) {
-									<div class="stop-chip">
-										<strong>Bus {{ bus.plate }}</strong>
-										<span>Siguiente parada: {{ bus.nextStopName }}</span>
-										<span>ETA aprox: {{ bus.etaMinutes !== null ? (bus.etaMinutes + ' min') : 'Sin dato' }}</span>
-									</div>
-								}
-							</div>
-						}
-
-						@if (selectedStops().length) {
-							<div class="selected-stops">
-								@for (stop of selectedStops(); track stop.id) {
-									<div class="stop-chip">
-										<strong>{{ stop.name }}</strong>
-										@if (stop.description) {
-											<span>{{ stop.description }}</span>
-										}
-									</div>
-								}
-							</div>
-						} @else {
-							<div class="empty-state compact">
-								<p>Esta ruta no tiene paradas visibles todavía.</p>
-							</div>
-						}
-					</article>
-				}
-
-				<div class="route-group">
-					<div class="group-title">
-						<h3>Activas</h3>
-						<span>{{ visibleActiveRoutes().length }}</span>
+			@if (searchModeActive()) {
+				@if (loading()) {
+					<div class="empty-state">
+						<div class="spinner"></div>
+						<p>Buscando rutas...</p>
 					</div>
-
-					<div class="route-list">
-						@for (route of visibleActiveRoutes(); track route.id) {
-							<button
-								type="button"
-								class="route-card"
-								[class.is-selected]="isSelectedRoute(route.id)"
-								(click)="selectRoute(route)">
-								<div>
-									<p class="route-name">{{ route.name }}</p>
-									<p class="route-description">{{ route.description || 'Ruta disponible para consulta pública' }}</p>
-								</div>
-
-								<div class="route-meta">
-									@if (isRouteEnabled(route) && getRouteEtaLabel(route); as activeEta) {
-										<span class="eta-pill">{{ activeEta }}</span>
-									}
-									<span class="status-dot active"></span>
-								</div>
-							</button>
-						}
-					</div>
-				</div>
-
-				@if (visibleInactiveRoutes().length) {
-					<div class="route-group muted-group">
+				} @else if (searchResultRoutes().length) {
+					<div class="route-group search-results-group">
 						<div class="group-title">
-							<h3>Inactivas</h3>
-							<span>{{ visibleInactiveRoutes().length }}</span>
+							<h3>Resultados</h3>
+							<span>{{ searchResultsCount() }}</span>
 						</div>
 
 						<div class="route-list">
-							@for (route of visibleInactiveRoutes(); track route.id) {
+							@for (route of searchResultRoutes(); track route.id) {
 								<button
 									type="button"
-									class="route-card is-inactive"
+									class="route-card search-route-card"
 									[class.is-selected]="isSelectedRoute(route.id)"
 									(click)="selectRoute(route)">
-									<div>
+									<div class="search-route-main">
 										<p class="route-name">{{ route.name }}</p>
-										<p class="route-description">Esta ruta no está en operación en este momento.</p>
+										<p class="route-description">{{ route.description || 'Sin descripcion disponible para esta ruta.' }}</p>
+
+										@if (getRouteStops(route).length) {
+											<div class="search-stops-row">
+												@for (stop of getRouteStopsPreview(route, 3); track stop.id) {
+													<span class="search-stop-chip">{{ stop.name }}</span>
+												}
+												@if (hasMoreRouteStops(route, 3)) {
+													<span class="search-stop-chip is-more">+{{ getRouteStops(route).length - 3 }} paradas</span>
+												}
+											</div>
+										} @else {
+											<p class="route-description">Esta ruta aun no tiene paradas asociadas visibles.</p>
+										}
 									</div>
 
 									<div class="route-meta">
-										<span class="status-dot inactive"></span>
+										@if (isRouteEnabled(route) && getRouteEtaLabel(route); as activeEta) {
+											<span class="eta-pill">{{ activeEta }}</span>
+										}
+										<span class="status-dot" [class.active]="isRouteEnabled(route)" [class.inactive]="!isRouteEnabled(route)"></span>
 									</div>
 								</button>
 							}
 						</div>
 					</div>
-				} @else if (searchQuery()) {
+				} @else {
 					<div class="empty-state compact">
-						<p>No hay rutas que coincidan con la búsqueda.</p>
+						<p>No hay rutas que coincidan con "{{ searchQuery().trim() }}".</p>
 					</div>
 				}
 			} @else {
-				<div class="empty-state compact selected-route-collapsed-hint">
-					<p>Ruta seleccionada. Desliza hacia arriba para ver buses y paradas.</p>
-				</div>
+				@if (locationMessage() && shouldShowLocationBanner()) {
+					<div class="location-banner" [class.is-error]="locationStatus() === 'error'">
+						<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'"></span>
+						<p>{{ locationMessage() }}</p>
+					</div>
+				}
+
+				@if (loading()) {
+					<div class="empty-state">
+						<div class="spinner"></div>
+						<p>Cargando rutas en tiempo real...</p>
+					</div>
+				} @else if (!selectedRoute() || panelExpanded()) {
+					@if (selectedRoute(); as route) {
+						<article class="selected-route-panel">
+							<div class="selected-route-header">
+								<div>
+									<p class="selected-route-kicker">Ruta seleccionada</p>
+									<h3>{{ route.name }}</h3>
+								</div>
+
+								<button type="button" class="clear-selection" (click)="clearSelection()">Limpiar</button>
+							</div>
+
+							<div class="route-badges">
+								@if (isRouteEnabled(route) && getRouteEtaLabel(route); as selectedEta) {
+									<span class="eta-pill">ETA {{ selectedEta }}</span>
+								}
+								<span class="status-pill" [class.is-active]="isRouteEnabled(route)">
+									{{ getRouteEnabledLabel(route) }}
+								</span>
+							</div>
+
+							@if (!selectedRouteHasActiveBuses()) {
+								<div class="empty-state compact">
+									<p>Ruta no habilitada: no hay buses activos reportando ubicación.</p>
+								</div>
+							} @else {
+								<div class="selected-stops">
+									@for (bus of selectedRouteActiveBuses(); track bus.plate) {
+										<div class="stop-chip">
+											<strong>Bus {{ bus.plate }}</strong>
+											<span>Siguiente parada: {{ bus.nextStopName }}</span>
+											<span>ETA aprox: {{ bus.etaMinutes !== null ? (bus.etaMinutes + ' min') : 'Sin dato' }}</span>
+										</div>
+									}
+								</div>
+							}
+
+							@if (selectedStops().length) {
+								<div class="selected-stops">
+									@for (stop of selectedStops(); track stop.id) {
+										<div class="stop-chip">
+											<strong>{{ stop.name }}</strong>
+											@if (stop.description) {
+												<span>{{ stop.description }}</span>
+											}
+										</div>
+									}
+								</div>
+							} @else {
+								<div class="empty-state compact">
+									<p>Esta ruta no tiene paradas visibles todavía.</p>
+								</div>
+							}
+						</article>
+					}
+
+					<div class="route-group">
+						<div class="group-title">
+							<h3>Activas</h3>
+							<span>{{ visibleActiveRoutes().length }}</span>
+						</div>
+
+						<div class="route-list">
+							@for (route of visibleActiveRoutes(); track route.id) {
+								<button
+									type="button"
+									class="route-card"
+									[class.is-selected]="isSelectedRoute(route.id)"
+									(click)="selectRoute(route)">
+									<div>
+										<p class="route-name">{{ route.name }}</p>
+										<p class="route-description">{{ route.description || 'Ruta disponible para consulta pública' }}</p>
+									</div>
+
+									<div class="route-meta">
+										@if (isRouteEnabled(route) && getRouteEtaLabel(route); as activeEta) {
+											<span class="eta-pill">{{ activeEta }}</span>
+										}
+										<span class="status-dot active"></span>
+									</div>
+								</button>
+							}
+						</div>
+					</div>
+
+					@if (visibleInactiveRoutes().length) {
+						<div class="route-group muted-group">
+							<div class="group-title">
+								<h3>Inactivas</h3>
+								<span>{{ visibleInactiveRoutes().length }}</span>
+							</div>
+
+							<div class="route-list">
+								@for (route of visibleInactiveRoutes(); track route.id) {
+									<button
+										type="button"
+										class="route-card is-inactive"
+										[class.is-selected]="isSelectedRoute(route.id)"
+										(click)="selectRoute(route)">
+										<div>
+											<p class="route-name">{{ route.name }}</p>
+											<p class="route-description">Esta ruta no está en operación en este momento.</p>
+										</div>
+
+										<div class="route-meta">
+											<span class="status-dot inactive"></span>
+										</div>
+									</button>
+								}
+							</div>
+						</div>
+					}
+				} @else {
+					<div class="empty-state compact selected-route-collapsed-hint">
+						<p>Ruta seleccionada. Desliza hacia arriba para ver buses y paradas.</p>
+					</div>
+				}
 			}
 		</div>
 	</section>

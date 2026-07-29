@@ -99,6 +99,8 @@ export class App implements AfterViewInit, OnDestroy {
   private readonly staleThresholdMs = 120_000;
   private readonly fallbackBusSpeedMps = 5.0; // 18 km/h - más realista para tráfico urbano
   private readonly dwellTimePerStopSeconds = 30; // Tiempo de espera en cada parada intermedia
+  private searchPreviousRouteId: string | null = null;
+  private searchPreviousPanelExpanded = false;
   private suppressMapInteractionTracking = false;
   private shouldAutoFitMap = true;
   private pendingFocusRouteId: string | null = null;
@@ -150,6 +152,19 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly visibleInactiveRoutes = computed(() => this.inactiveRoutes().filter((route) => this.matchesSearch(route)));
   protected readonly visibleRoutesCount = computed(() => this.visibleActiveRoutes().length + this.visibleInactiveRoutes().length);
   protected readonly visibleRoutes = computed(() => [...this.visibleActiveRoutes(), ...this.visibleInactiveRoutes()]);
+  protected readonly searchModeActive = computed(() => this.searchQuery().trim().length > 0);
+  protected readonly searchResultRoutes = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+
+    if (!query) {
+      return [] as RouteDocument[];
+    }
+
+    return this.routes()
+      .filter((route) => this.matchesSearch(route, query))
+      .sort((left, right) => left.name.localeCompare(right.name));
+  });
+  protected readonly searchResultsCount = computed(() => this.searchResultRoutes().length);
 
   protected readonly selectedRoute = computed(() => {
     return this.routes().find((route) => route.id === this.selectedRouteId()) ?? null;
@@ -359,7 +374,7 @@ export class App implements AfterViewInit, OnDestroy {
 
     this.selectedRouteId.set(route.id);
     this.pendingFocusRouteId = route.id;
-    this.panelExpanded.set(false);
+    this.panelExpanded.set(this.searchModeActive());
   }
 
   protected clearSelection(): void {
@@ -369,11 +384,58 @@ export class App implements AfterViewInit, OnDestroy {
   }
 
   protected setSearchQuery(value: string): void {
+    const isEnteringSearch = !this.searchModeActive() && value.trim().length > 0;
+
+    if (isEnteringSearch) {
+      this.searchPreviousRouteId = this.selectedRouteId();
+      this.searchPreviousPanelExpanded = this.panelExpanded();
+    }
+
     this.searchQuery.set(value);
+
+    if (value.trim()) {
+      this.panelExpanded.set(true);
+    }
   }
 
   protected clearSearch(): void {
     this.searchQuery.set('');
+  }
+
+  protected showSearchResults(): void {
+    if (this.searchQuery().trim()) {
+      this.panelExpanded.set(true);
+    }
+  }
+
+  protected restorePanelContent(): void {
+    const routeIdToRestore = this.searchPreviousRouteId;
+
+    this.searchQuery.set('');
+    this.searchPreviousRouteId = null;
+
+    if (routeIdToRestore && this.routesById().has(routeIdToRestore)) {
+      this.selectedRouteId.set(routeIdToRestore);
+      this.pendingFocusRouteId = routeIdToRestore;
+    } else {
+      this.clearSelection();
+    }
+
+    this.panelExpanded.set(this.searchPreviousPanelExpanded);
+  }
+
+  protected getRouteStops(route: RouteDocument): StopDocument[] {
+    return route.stopIds
+      .map((stopId) => this.stopsById().get(stopId))
+      .filter((stop): stop is StopDocument => Boolean(stop));
+  }
+
+  protected getRouteStopsPreview(route: RouteDocument, limit = 3): StopDocument[] {
+    return this.getRouteStops(route).slice(0, limit);
+  }
+
+  protected hasMoreRouteStops(route: RouteDocument, limit = 3): boolean {
+    return this.getRouteStops(route).length > limit;
   }
 
   protected toggleTheme(): void {
@@ -529,16 +591,27 @@ export class App implements AfterViewInit, OnDestroy {
     localStorage.setItem('theme', theme);
   }
 
-  private matchesSearch(route: RouteDocument): boolean {
-    const query = this.searchQuery().trim().toLowerCase();
-
-    if (!query) {
+  private matchesSearch(route: RouteDocument, normalizedQuery = this.searchQuery().trim().toLowerCase()): boolean {
+    if (!normalizedQuery) {
       return true;
     }
 
-    return [route.name, route.description, route.etaLabel]
+    const routeMatches = [route.name, route.description]
       .filter((value): value is string => Boolean(value))
-      .some((value) => value.toLowerCase().includes(query));
+      .some((value) => value.toLowerCase().includes(normalizedQuery));
+
+    if (routeMatches) {
+      return true;
+    }
+
+    return route.stopIds
+      .map((stopId) => this.stopsById().get(stopId))
+      .filter((stop): stop is StopDocument => Boolean(stop))
+      .some((stop) => {
+        return [stop.name, stop.description]
+          .filter((value): value is string => Boolean(value))
+          .some((value) => value.toLowerCase().includes(normalizedQuery));
+      });
   }
 
   private startRealtimeListeners(): void {

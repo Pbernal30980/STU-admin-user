@@ -503,6 +503,10 @@ textarea {
 	gap: 0.8rem;
 }
 
+.sheet-summary.is-searching {
+	align-items: center;
+}
+
 .sheet-summary-main {
 	min-width: 0;
 	flex: 1 1 auto;
@@ -569,6 +573,33 @@ textarea {
 	line-height: 1.35;
 	font-weight: 600;
 	color: rgb(var(--color-stu-text) / 0.55);
+}
+
+.search-back-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	border: 1px solid rgb(var(--color-stu-accent) / 0.32);
+	border-radius: 999px;
+	padding: 0.55rem 0.85rem;
+	background: linear-gradient(135deg, rgb(var(--color-stu-accent) / 0.16), rgb(var(--color-stu-accent) / 0.06));
+	color: rgb(var(--color-stu-accent));
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.03em;
+	box-shadow: 0 8px 18px rgb(220 38 38 / 0.12);
+	transition: transform 160ms ease, box-shadow 180ms ease;
+}
+
+.search-back-button:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 11px 22px rgb(220 38 38 / 0.18);
+}
+
+.search-back-button svg {
+	width: 0.92rem;
+	height: 0.92rem;
+	fill: currentColor;
 }
 
 .sheet-cta {
@@ -754,6 +785,47 @@ textarea {
 	gap: 0.7rem;
 }
 
+.search-results-group {
+	border-style: dashed;
+	border-color: rgb(var(--color-stu-accent) / 0.28);
+	background: linear-gradient(180deg, rgb(var(--color-stu-panel) / 0.98), rgb(var(--color-stu-accent) / 0.05));
+}
+
+.search-route-card {
+	align-items: center;
+}
+
+.search-route-main {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.search-stops-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-top: 0.6rem;
+}
+
+.search-stop-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.25rem 0.55rem;
+	border-radius: 999px;
+	border: 1px solid rgb(var(--color-stu-border) / 0.75);
+	background: rgb(var(--color-stu-bg) / 0.58);
+	font-size: 0.67rem;
+	font-weight: 700;
+	line-height: 1.2;
+	color: rgb(var(--color-stu-text) / 0.72);
+}
+
+.search-stop-chip.is-more {
+	border-color: rgb(var(--color-stu-accent) / 0.36);
+	color: rgb(var(--color-stu-accent));
+	background: rgb(var(--color-stu-accent) / 0.12);
+}
+
 .route-card {
 	display: flex;
 	align-items: flex-start;
@@ -931,6 +1003,14 @@ textarea {
 	.sheet-summary {
 		flex-direction: column;
 		gap: 0.55rem;
+	}
+
+	.sheet-summary.is-searching {
+		align-items: stretch;
+	}
+
+	.search-back-button {
+		align-self: flex-start;
 	}
 
 	.sheet-summary-main {

@@ -13,6 +13,7 @@
         "outputPath": "dist/apps/admin-web",
         "index": "apps/admin-web/src/index.html",
         "main": "apps/admin-web/src/main.ts",
+        "allowedCommonJsDependencies": ["leaflet"],
         "polyfills": [
           "zone.js"
         ],
