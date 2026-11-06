@@ -40,7 +40,7 @@
     },
     {
       "target": "user",
-      "public": "dist/apps/user-web",
+      "public": "dist/apps/user-web/browser",
       "ignore": [
         "firebase.json",
         "**/.*",

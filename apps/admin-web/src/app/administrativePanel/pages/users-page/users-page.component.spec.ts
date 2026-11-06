@@ -6,11 +6,13 @@ import { GtuUsersService } from '../../services/gtu-users.service';
 describe('UsersPageComponent', () => {
   const serviceMock = {
     createUser: jest.fn(),
+    deleteUser: jest.fn(),
     users: signal([]),
   };
-
   beforeEach(() => {
     jest.clearAllMocks();
+    serviceMock.createUser.mockResolvedValue(undefined);
+    serviceMock.deleteUser.mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       providers: [{ provide: GtuUsersService, useValue: serviceMock }],
@@ -74,4 +76,5 @@ describe('UsersPageComponent', () => {
     expect(component.passwordValue()).toBe('123456');
     expect(component.roleValue()).toBe('DRIVER');
   });
+
 });

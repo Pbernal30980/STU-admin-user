@@ -33,5 +33,7 @@ module.exports = {
     "valid-jsdoc": "off",
     "max-len": "off",
     "object-curly-spacing": "off",
+    // Git en Windows (core.autocrlf=true) entrega CRLF; sin esto el predeploy falla.
+    "linebreak-style": "off",
   },
 };

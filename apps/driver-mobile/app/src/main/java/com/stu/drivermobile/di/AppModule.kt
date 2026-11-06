@@ -70,5 +70,10 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideFirestoreHistoryDataSource(): FirestoreHistoryDataSource =
+        FirestoreHistoryDataSource()
+
+    @Provides
+    @Singleton
     fun provideNmeaParser(): NmeaParser = NmeaParser()
 }

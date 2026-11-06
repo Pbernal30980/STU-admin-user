@@ -7,6 +7,7 @@ import { LoginForm } from '../../interfaces/models.interface';
 import { LoadingModalComponent } from "../../components/loadingModal/loadingModal.component";
 import { ResponseBackendModalComponent } from "../../../shared/response-backend-modal/response-backend-modal.component";
 import { InfoModalComponent } from "../../components/infoModal/infoModal.component";
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-login-page',
@@ -15,6 +16,11 @@ import { InfoModalComponent } from "../../components/infoModal/infoModal.compone
   imports: [CommonModule, FormsModule, LoadingModalComponent, ResponseBackendModalComponent, InfoModalComponent],
 })
 export default class LoginPageComponent {
+  protected readonly landingPageUrl = environment.production
+    ? '/'
+    : environment.appEnv === 'staging'
+      ? 'https://staging.stu.com/'
+      : 'http://localhost:4200/';
   email = signal('');
   showLogin = signal(true);
   password = signal('');
@@ -119,6 +125,8 @@ export default class LoginPageComponent {
         return 'El formato del correo es inválido.';
       case 'auth/user-disabled':
         return 'Esta cuenta ha sido deshabilitada por el administrador.';
+      case 'app/not-admin':
+        return 'Esta cuenta no tiene permisos de administrador.';
       case 'auth/too-many-requests':
         return 'Demasiados intentos fallidos. Intenta de nuevo más tarde.';
       default:

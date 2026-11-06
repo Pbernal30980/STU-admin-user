@@ -42,9 +42,14 @@
         </button>
 
         }
-        @if ((currentUserEmail === 'pedro.bernal@correounivalle.edu.co' || currentRole == 'SUPERADMIN' || (currentRole == 'ADMIN' && item.role != 'ADMIN')) && item.email !== 'pedro.bernal@correounivalle.edu.co') {
+        @if (currentRole === 'ADMIN' && item.email !== currentUserEmail && item.email?.toLowerCase() !== 'pedro.bernal@correounivalle.edu.co') {
 
-        <button (click)="isEdit.set(false); openModal(item) " class="text-red-600 cursor-pointer hover:text-red-800">
+        <button (click)="$event.stopPropagation(); isEdit.set(false); openModal(item) "
+          [disabled]="isLastAdministrator(item) || item.role === 'ADMIN'"
+          [title]="item.role === 'ADMIN'
+            ? 'La eliminación de administradores requiere habilitar el backend'
+            : isLastAdministrator(item) ? 'No se puede eliminar al último administrador' : 'Eliminar usuario'"
+          class="text-red-600 cursor-pointer hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-40">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
             stroke="currentColor" style="color: red;" class="h-6 w-6" x-tooltip="tooltip">
             <path stroke-linecap="round" stroke-linejoin="round"

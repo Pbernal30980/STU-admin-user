@@ -67,6 +67,14 @@ export class ToLisComponent {
     return this.selectedItemId() === item.id;
   }
 
+  isLastAdministrator(item: Stops | Routes | User | Bus): boolean {
+    if (!('role' in item) || item.role !== 'ADMIN') {
+      return false;
+    }
+
+    return this.list().filter((user: User) => user.role === 'ADMIN').length <= 1;
+  }
+
   openInfoModal(item: Stops | Routes | User | Bus) {
     this.itemChosen.set(item);
     this.showInfoModal.set(true);

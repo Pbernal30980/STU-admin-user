@@ -13,7 +13,8 @@ data class NmeaSentence(
             val parts = raw.split("*")
             if (parts.size != 2) return null
             val sentence = parts[0]
-            val checksum = parts[1]
+            val checksum = parts[1].trim()
+            if (!isChecksumValid(sentence, checksum)) return null
             val fields = sentence.substring(1).split(",")
             if (fields.isEmpty()) return null
             val talkerType = fields[0]
@@ -26,6 +27,16 @@ data class NmeaSentence(
                 checksum = checksum,
                 raw = raw
             )
+        }
+
+        /** XOR de todos los caracteres entre '$' y '*', en hexadecimal (NMEA 0183). */
+        fun isChecksumValid(sentence: String, checksum: String): Boolean {
+            val expected = checksum.toIntOrNull(16) ?: return false
+            var computed = 0
+            for (char in sentence.substring(1)) {
+                computed = computed xor char.code
+            }
+            return computed == expected
         }
     }
 

@@ -32,7 +32,6 @@ export class GtuMapper{
         id: item.id.toString(),
         name: item.name,
         email: item.email,
-        password: item.password,
         role: item.role,
         status: item.status,
       }

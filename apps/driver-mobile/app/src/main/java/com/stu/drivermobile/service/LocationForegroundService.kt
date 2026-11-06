@@ -9,13 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
-import androidx.annotation.Nullable
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -23,20 +20,29 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.stu.drivermobile.R
+import com.stu.drivermobile.BuildConfig
+import com.stu.drivermobile.data.datasource.firestore.FirestoreHistoryDataSource
+import com.stu.drivermobile.data.datasource.firestore.FirestoreLocationDataSource
 import com.stu.drivermobile.data.model.LocationUpdate
-import com.stu.drivermobile.data.model.NmeaData
-import com.stu.drivermobile.data.nmea.NmeaParser
 import com.stu.drivermobile.presentation.main.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+/**
+ * Servicio en primer plano que captura la ubicación del bus y la envía a Firestore.
+ *
+ * - Fuente única: Fused Location Provider con alta precisión, intervalo de 5 s.
+ * - Muestreo: 5 s en movimiento y 30 s detenido (ver [SamplingPolicy]).
+ * - NMEA 0183: en builds de depuración se registran las tramas crudas en un log local
+ *   como prueba de concepto (ver [NmeaListener]); no modifican la ubicación enviada.
+ */
 @AndroidEntryPoint
 class LocationForegroundService : Service() {
 
@@ -47,59 +53,55 @@ class LocationForegroundService : Service() {
         const val ACTION_STOP = "com.stu.drivermobile.STOP_TRACKING"
         const val EXTRA_BUS_ID = "bus_id"
         const val EXTRA_DRIVER_ID = "driver_id"
-        
-        private const val MIN_DISTANCE_UPDATE = 5.0f // metros
-        private const val MAX_TIME_UPDATE_INTERVAL = 30000L // 30 segundos
+        const val EXTRA_ROUTE_ID = "route_id"
+
+        private const val LOCATION_INTERVAL_MS = 5_000L
+        private const val SOURCE_FUSED = "fused"
     }
 
     @Inject
     lateinit var repository: com.stu.drivermobile.domain.repository.LocationRepository
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Inject
+    lateinit var locationDataSource: FirestoreLocationDataSource
+
+    @Inject
+    lateinit var historyDataSource: FirestoreHistoryDataSource
+
+    private val historyBuffer = TripHistoryBuffer(batchSize = 60)
+    private var currentTripId: String? = null
+    private var currentRouteId: String = ""
+
+    // Main.immediate: la escritura se emite en el mismo orden que los callbacks y antes del
+    // borrado final de la ubicación activa (ambos ocurren en el hilo principal).
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var notificationManager: NotificationManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
-    private lateinit var locationManager: LocationManager
     private lateinit var nmeaListener: NmeaListener
-    private lateinit var nmeaParser: NmeaParser
+    private val samplingPolicy = SamplingPolicy(movingIntervalMs = LOCATION_INTERVAL_MS)
 
     private var currentBusId: String = ""
     private var currentDriverId: String = ""
     private var isTracking = false
-    
+
     private var lastSentLocation: Location? = null
-    private var lastSentTime: Long = 0L
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(locationResult: LocationResult) {
             locationResult.locations.lastOrNull()?.let { location ->
                 if (isTracking) {
-                    handleLocationUpdate(location, "fused")
+                    handleLocationUpdate(location)
                 }
             }
         }
-    }
-
-    private val gnssLocationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            if (isTracking && location.hasAccuracy() && location.accuracy < 50f) {
-                handleLocationUpdate(location, "gnss")
-            }
-        }
-
-        override fun onStatusChanged(provider: String, status: Int, extras: Bundle) {}
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
     }
 
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        nmeaParser = NmeaParser()
-        
-        createNotificationChannel()
         nmeaListener = NmeaListener(this)
+        createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -107,6 +109,7 @@ class LocationForegroundService : Service() {
             ACTION_START -> {
                 currentBusId = intent.getStringExtra(EXTRA_BUS_ID) ?: ""
                 currentDriverId = intent.getStringExtra(EXTRA_DRIVER_ID) ?: ""
+                currentRouteId = intent.getStringExtra(EXTRA_ROUTE_ID) ?: ""
                 if (currentBusId.isNotEmpty() && currentDriverId.isNotEmpty()) {
                     startTracking()
                 }
@@ -135,6 +138,14 @@ class LocationForegroundService : Service() {
         }
 
         isTracking = true
+        samplingPolicy.reset()
+        lastSentLocation = null
+
+        // Historial del recorrido: el id se genera en el dispositivo (funciona sin conexión).
+        historyBuffer.reset()
+        currentTripId = historyDataSource.newTripId().also { tripId ->
+            historyDataSource.startTrip(tripId, currentBusId, currentDriverId, currentRouteId, java.util.Date())
+        }
 
         val notification = createNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -143,14 +154,14 @@ class LocationForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        // Start NMEA listener for raw GNSS data
-        nmeaListener.start()
+        // Prueba de concepto NMEA: solo registra tramas crudas en un log local.
+        if (BuildConfig.DEBUG) {
+            nmeaListener.start()
+        }
 
-        // Start Fused Location Provider
-        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000)
-            .setWaitForAccurateLocation(true)
-            .setMinUpdateIntervalMillis(1000)
-            .setMaxUpdateDelayMillis(5000)
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
+            .setMinUpdateIntervalMillis(LOCATION_INTERVAL_MS)
+            .setMaxUpdateDelayMillis(LOCATION_INTERVAL_MS)
             .build()
 
         try {
@@ -165,35 +176,32 @@ class LocationForegroundService : Service() {
             return
         }
 
-        // Start GNSS location listener
-        try {
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                1000,
-                1f,
-                gnssLocationListener,
-                Looper.getMainLooper()
-            )
-        } catch (e: SecurityException) {
-            Timber.e(e, "GPS permission not granted")
-        }
-
         Timber.d("Location tracking started for bus: $currentBusId, driver: $currentDriverId")
     }
 
     private fun stopTracking() {
         if (!isTracking) return
         isTracking = false
-        
-        lastSentLocation = null
-        lastSentTime = 0L
 
-        nmeaListener.stop()
+        lastSentLocation = null
+        samplingPolicy.reset()
+
+        if (BuildConfig.DEBUG) {
+            nmeaListener.stop()
+        }
         fusedLocationClient.removeLocationUpdates(locationCallback)
-        try {
-            locationManager.removeUpdates(gnssLocationListener)
-        } catch (e: Exception) {
-            Timber.e(e, "Error removing location updates")
+
+        // Cerrar el historial: último lote incompleto + datos de cierre del recorrido.
+        currentTripId?.let { tripId ->
+            historyBuffer.drain()?.let { historyDataSource.writeBatch(tripId, it) }
+            historyDataSource.finishTrip(tripId, java.util.Date(), historyBuffer.totalPoints)
+        }
+        currentTripId = null
+        historyBuffer.reset()
+
+        // Retirar la ubicación activa; queda en cola detrás de la última escritura.
+        if (currentBusId.isNotEmpty()) {
+            locationDataSource.clearLocation(currentBusId)
         }
 
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -201,61 +209,56 @@ class LocationForegroundService : Service() {
         Timber.d("Location tracking stopped")
     }
 
-    private fun handleLocationUpdate(location: Location, source: String) {
-        val currentTime = System.currentTimeMillis()
-        val distanceMoved = lastSentLocation?.distanceTo(location) ?: Float.MAX_VALUE
+    private fun handleLocationUpdate(location: Location) {
+        val nowMs = SystemClock.elapsedRealtime()
+        val distanceMoved = lastSentLocation?.distanceTo(location)
+        val speed = if (location.hasSpeed()) location.speed else null
 
-        // Filtro Híbrido: Enviar si se movió más de MIN_DISTANCE o si pasó más de MAX_TIME
-        val shouldUpdate = distanceMoved >= MIN_DISTANCE_UPDATE || 
-                           (currentTime - lastSentTime) >= MAX_TIME_UPDATE_INTERVAL
-
-        if (!shouldUpdate) {
-            Timber.v("Location update skipped: distance=$distanceMoved m, time delta=${currentTime - lastSentTime} ms")
+        if (!samplingPolicy.shouldSend(nowMs, speed, distanceMoved)) {
+            Timber.v("Location update skipped: speed=$speed m/s, distance=$distanceMoved m")
             return
         }
 
-        val nmeaData = nmeaListener.getLatestNmeaData()?.let { raw ->
-            nmeaParser.parse(raw)
-        }
+        // Se marca ANTES de escribir para que los fixes siguientes no pasen el filtro
+        // mientras la escritura está pendiente (por ejemplo, sin conexión).
+        samplingPolicy.markSent(nowMs)
+        lastSentLocation = location
 
-        var locationUpdate = LocationUpdate(
+        val locationUpdate = LocationUpdate(
             latitud = location.latitude,
             longitud = location.longitude,
+            // Marca temporal original del dispositivo (no serverTimestamp).
             timestamp = java.util.Date(location.time),
             speed = location.speed.toDouble(),
             bearing = location.bearing.toDouble(),
             accuracy = location.accuracy.toDouble(),
             altitude = location.altitude.toDouble(),
-            source = if (nmeaData?.isValid == true) "nmea" else source,
+            source = SOURCE_FUSED,
             busId = currentBusId,
             driverId = currentDriverId
         )
 
-        // Use NMEA data if valid and more accurate
-        nmeaData?.let { nmea ->
-            if (nmea.isValid) {
-                locationUpdate = locationUpdate.copy(
-                    latitud = nmea.latitude,
-                    longitud = nmea.longitude,
-                    altitude = nmea.altitude,
-                    speed = nmea.speed,
-                    bearing = nmea.bearing,
-                    accuracy = nmea.accuracy
-                )
-            }
-        }
-
-        // Send to repository for background updates (Firebase)
         serviceScope.launch {
             try {
                 repository.sendLocationUpdate(currentBusId, locationUpdate)
-                lastSentLocation = location
-                lastSentTime = currentTime
-                Timber.d("Location update sent: $source, distance=$distanceMoved m")
+                Timber.d("Location update queued: stopped=${samplingPolicy.isStopped(speed, distanceMoved)}")
             } catch (e: Exception) {
                 Timber.e(e, "Error sending location update to repository")
             }
         }
+
+        // Historial: se agrupa en lotes; solo se escribe un documento cada 60 puntos.
+        val tripId = currentTripId ?: return
+        historyBuffer.add(
+            HistoryPoint(
+                lat = location.latitude,
+                lng = location.longitude,
+                t = java.util.Date(location.time),
+                speed = location.speed.toDouble(),
+                bearing = location.bearing.toDouble(),
+                accuracy = location.accuracy.toDouble()
+            )
+        )?.let { batch -> historyDataSource.writeBatch(tripId, batch) }
     }
 
     private fun createNotification(): Notification {
@@ -279,23 +282,23 @@ class LocationForegroundService : Service() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Location Tracking",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Foreground service for GPS location tracking"
-                setShowBadge(false)
-            }
-            notificationManager.createNotificationChannel(channel)
+        // minSdk 26 (Android 8.0): los canales de notificación siempre están disponibles.
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Location Tracking",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Foreground service for GPS location tracking"
+            setShowBadge(false)
         }
+        notificationManager.createNotificationChannel(channel)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        super.onDestroy()
         if (isTracking) stopTracking()
+        serviceScope.cancel()
+        super.onDestroy()
     }
 }

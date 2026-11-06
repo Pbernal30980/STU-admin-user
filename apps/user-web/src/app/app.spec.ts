@@ -28,6 +28,28 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Rutas en tiempo real');
   });
 
+  it('should center the initial map on the visitor location', () => {
+    const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
+    const setView = jest.fn();
+    app.map = { setView };
+
+    app.centerOnInitialUserLocation({ lat: 4.65, lng: -74.05, accuracy: 20 });
+
+    expect(setView).toHaveBeenCalledWith([4.65, -74.05], 15);
+    expect(app.shouldAutoFitMap).toBe(false);
+  });
+
+  it('should not recenter the map after the visitor has moved it', () => {
+    const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
+    const setView = jest.fn();
+    app.map = { setView };
+    app.hasUserInteractedWithMap = true;
+
+    app.centerOnInitialUserLocation({ lat: 4.65, lng: -74.05, accuracy: 20 });
+
+    expect(setView).not.toHaveBeenCalled();
+  });
+
   it('should activate search mode and expand panel when typing a query', () => {
     const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
 

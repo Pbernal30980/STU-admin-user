@@ -9,8 +9,7 @@
           "stu-calima-admin"
         ],
         "user": [
-          "stu-calima",
-          "stu-calima-user"
+          "stu-calima"
         ]
       }
     }

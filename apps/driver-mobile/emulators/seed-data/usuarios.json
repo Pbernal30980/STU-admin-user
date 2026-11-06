@@ -1,5 +1,5 @@
 [
   { "id": "admin001", "Nombre": "Admin Principal", "Correo": "admin@stu.com", "Rol": "ADMIN", "status": "ACTIVE" },
-  { "id": "driver001", "Nombre": "Juan Pérez", "Correo": "juan.perez@gtu.com", "Rol": "DRIVER", "status": "ACTIVE" },
-  { "id": "driver002", "Nombre": "María López", "Correo": "maria.lopez@gtu.com", "Rol": "DRIVER", "status": "ACTIVE" }
+  { "id": "driver001", "Nombre": "Juan Pérez", "Correo": "juan.perez@stu.com", "Rol": "DRIVER", "status": "ACTIVE" },
+  { "id": "driver002", "Nombre": "María López", "Correo": "maria.lopez@stu.com", "Rol": "DRIVER", "status": "ACTIVE" }
 ]

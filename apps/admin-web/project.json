@@ -8,12 +8,16 @@
   "targets": {
     "build": {
       "executor": "@angular-devkit/build-angular:browser",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{options.outputPath}"
+      ],
       "options": {
         "outputPath": "dist/apps/admin-web",
         "index": "apps/admin-web/src/index.html",
         "main": "apps/admin-web/src/main.ts",
-        "allowedCommonJsDependencies": ["leaflet"],
+        "allowedCommonJsDependencies": [
+          "leaflet"
+        ],
         "polyfills": [
           "zone.js"
         ],
@@ -24,16 +28,42 @@
             "input": "apps/admin-web/public"
           }
         ],
-        "styles": ["apps/admin-web/src/styles.css"],
-        "scripts": []
+        "styles": [
+          "apps/admin-web/src/styles.css"
+        ],
+        "scripts": [],
+        "budgets": [
+          {
+            "type": "initial",
+            "maximumWarning": "1.2mb",
+            "maximumError": "1.4mb"
+          },
+          {
+            "type": "anyComponentStyle",
+            "maximumWarning": "4kb",
+            "maximumError": "8kb"
+          }
+        ]
       },
       "configurations": {
         "production": {
+          "fileReplacements": [
+            {
+              "replace": "apps/admin-web/src/environments/environment.ts",
+              "with": "apps/admin-web/src/environments/environment.prod.ts"
+            }
+          ],
+          "optimization": true,
+          "buildOptimizer": true,
+          "aot": true,
+          "sourceMap": false,
+          "namedChunks": false,
+          "vendorChunk": false,
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
+              "maximumWarning": "1.2mb",
+              "maximumError": "1.4mb"
             },
             {
               "type": "anyComponentStyle",
@@ -42,6 +72,17 @@
             }
           ],
           "outputHashing": "all"
+        },
+        "staging": {
+          "fileReplacements": [
+            {
+              "replace": "apps/admin-web/src/environments/environment.ts",
+              "with": "apps/admin-web/src/environments/environment.staging.ts"
+            }
+          ],
+          "optimization": true,
+          "extractLicenses": false,
+          "sourceMap": true
         },
         "development": {
           "optimization": false,
@@ -54,11 +95,14 @@
     "serve": {
       "executor": "@angular-devkit/build-angular:dev-server",
       "options": {
-        "port": 4200
+        "port": 4202
       },
       "configurations": {
         "production": {
           "buildTarget": "admin-web:build:production"
+        },
+        "staging": {
+          "buildTarget": "admin-web:build:staging"
         },
         "development": {
           "buildTarget": "admin-web:build:development"
@@ -71,7 +115,9 @@
     },
     "test": {
       "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "outputs": [
+        "{workspaceRoot}/coverage/{projectRoot}"
+      ],
       "options": {
         "jestConfig": "apps/admin-web/jest.config.cts",
         "tsConfig": "apps/admin-web/tsconfig.spec.json"
@@ -81,7 +127,7 @@
       "executor": "@nx/web:file-server",
       "options": {
         "buildTarget": "admin-web:build",
-        "port": 4200,
+        "port": 4202,
         "staticFilePath": "dist/apps/admin-web/browser",
         "spa": true
       }

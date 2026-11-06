@@ -25,6 +25,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * ViewModel principal de la pantalla del conductor.
+ * Orquesta la autenticación, la asignación de ruta/bus, el seguimiento de ubicación y
+ * el estado visual de la app para que la actividad principal pueda renderizar una UI consistente.
+ */
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val observeAuthStateUseCase: ObserveAuthStateUseCase,
@@ -140,10 +145,11 @@ class MainViewModel @Inject constructor(
     fun startTracking() {
         val bus = _uiState.value?.assignedBus
         val driverUid = _uiState.value?.currentDriverUid
+        val routeId = _uiState.value?.assignedRoute?.id.orEmpty()
         bus?.let { b ->
             driverUid?.let { d ->
                 viewModelScope.launch {
-                    startLocationTrackingUseCase(b.id, d)
+                    startLocationTrackingUseCase(b.id, d, routeId)
                 }
             }
         }

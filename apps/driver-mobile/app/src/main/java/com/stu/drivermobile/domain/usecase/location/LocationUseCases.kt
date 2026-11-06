@@ -8,8 +8,8 @@ import javax.inject.Inject
 class StartLocationTrackingUseCase @Inject constructor(
     private val locationRepository: LocationRepository
 ) {
-    suspend operator fun invoke(busId: String, driverId: String) {
-        locationRepository.startTracking(busId, driverId)
+    suspend operator fun invoke(busId: String, driverId: String, routeId: String = "") {
+        locationRepository.startTracking(busId, driverId, routeId)
     }
 }
 

@@ -12,6 +12,10 @@
       <p class="mt-1 text-sm text-stu-text/70">Usuario en sesión {{ userName }}</p>
     </div>
     <div class="flex items-center gap-3">
+      <a [href]="landingPageUrl" aria-label="Volver a la página principal" title="Volver a la página principal" class="flex h-10 items-center gap-2 rounded-full border border-stu-border bg-stu-input px-3 text-sm font-semibold text-stu-text transition hover:bg-stu-border focus:outline-none focus:ring-2 focus:ring-stu-accent">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        <span class="hidden xl:inline">Inicio</span>
+      </a>
       <button (click)="toggleTheme()" class="flex h-10 w-10 items-center justify-center rounded-full bg-stu-input text-stu-text transition hover:bg-stu-border focus:outline-none focus:ring-2 focus:ring-stu-accent" title="Alternar tema">
         <i class="fa-solid" [class.fa-moon]="!isDarkMode" [class.fa-sun]="isDarkMode"></i>
       </button>

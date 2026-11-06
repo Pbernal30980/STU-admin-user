@@ -1,5 +1,16 @@
 <app-header [title]="'Usuarios'"/>
 <app-show-form [form]="usersForm()" [list]="service.users()" [titleForm]="'Crear Usuario'" [titleList]="'Lista de Usuarios'"
-[editTitle]="'Editar Usuario'" [isEditing]="false" (deleteItem)="service.deleteUser($event)"
+[editTitle]="'Editar Usuario'" [isEditing]="false" (deleteItem)="deleteUser($event)"
 (createItem)="createUser($event)" [showFilter]="true" (clearItemToEdit)="resetForm()"
 />
+
+@if (accountActionError()) {
+  <p role="alert" class="mx-6 mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+    {{ accountActionError() }}
+  </p>
+}
+@if (accountActionSuccess()) {
+  <p role="status" class="mx-6 mb-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+    {{ accountActionSuccess() }}
+  </p>
+}

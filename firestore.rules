@@ -6,14 +6,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isDriver(uid) {
-      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
-             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'DRIVER';
+    // Roles (decisión 8): custom claim `role` en el token ("admin" | "conductor").
+    // TRANSICIÓN: si la cuenta aún no tiene claim, se usa Usuarios.Rol. Cuando todas las
+    // cuentas tengan claim (script sync-role-claims + createUserAccount desplegada),
+    // eliminar las ramas que consultan Usuarios.
+    function hasRoleClaim() {
+      return request.auth != null && request.auth.token.get('role', null) != null;
     }
 
     function isAdmin(uid) {
-      return exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
-             get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'ADMIN';
+      return hasRoleClaim()
+        ? request.auth.token.role == 'admin'
+        : exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+          get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'ADMIN';
+    }
+
+    function isDriver(uid) {
+      return hasRoleClaim()
+        ? request.auth.token.role == 'conductor'
+        : exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
+          get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol in ['DRIVER', 'CONDUCTOR'];
+    }
+
+    function hasNoStoredPasswords() {
+      return !request.resource.data.keys().hasAny(['Contrasena', 'password']);
     }
 
     function isAssignedToBus(driverUid, busId) {
@@ -23,17 +39,26 @@ service cloud.firestore {
     }
 
     match /Usuarios/{userId} {
-      allow read: if isAuthenticated();
-      allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
+      allow read: if isAuthenticated() && (isAdmin(request.auth.uid) || request.auth.uid == userId);
+      allow create: if isAuthenticated() &&
+                    isAdmin(request.auth.uid) &&
+                    hasNoStoredPasswords();
+      allow update: if isAuthenticated() &&
+                    isAdmin(request.auth.uid) &&
+                    hasNoStoredPasswords() &&
+                    (resource.data.Rol != 'ADMIN' || request.resource.data.Rol == 'ADMIN');
+      allow delete: if false;
     }
 
     match /Rutas/{routeId} {
-      allow read: if isAuthenticated();
+      // Datos operativos de consulta pública para el portal de usuarios.
+      allow read: if true;
       allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 
     match /Paradas/{stopId} {
-      allow read: if isAuthenticated();
+      // Información de paradas usada por la app pública y por el panel administrativo.
+      allow read: if true;
       allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 
@@ -43,22 +68,103 @@ service cloud.firestore {
     }
 
     match /Buses/{busId} {
-      allow read: if isAuthenticated();
+      // Información básica del bus, accesible para la experiencia pública y del panel admin.
+      allow read: if true;
       allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 
+    // ---------- Ubicación activa (escrita por la app del conductor) ----------
+    function locationFields() {
+      return ['latitud', 'longitud', 'timestamp', 'speed', 'bearing', 'accuracy',
+              'altitude', 'source', 'busId', 'driverId'];
+    }
+
+    function isValidLocation(data, busId) {
+      return data.keys().hasAll(['latitud', 'longitud', 'timestamp', 'busId', 'driverId']) &&
+             data.latitud is number && data.latitud >= -90 && data.latitud <= 90 &&
+             data.longitud is number && data.longitud >= -180 && data.longitud <= 180 &&
+             data.timestamp is timestamp &&
+             data.busId == busId &&
+             data.driverId == request.auth.uid;
+    }
+
     match /ubicaciones_activas/{busId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated() && isDriver(request.auth.uid) && isAssignedToBus(request.auth.uid, busId);
+      // Lectura pública: el pasajero es anónimo.
+      allow read: if true;
+      // Solo el conductor asignado al bus escribe su ubicación, con campos validados.
+      allow create: if isAuthenticated() &&
+                       isDriver(request.auth.uid) &&
+                       isAssignedToBus(request.auth.uid, busId) &&
+                       request.resource.data.keys().hasOnly(locationFields()) &&
+                       isValidLocation(request.resource.data, busId);
+      allow update: if isAuthenticated() &&
+                       isDriver(request.auth.uid) &&
+                       isAssignedToBus(request.auth.uid, busId) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(locationFields()) &&
+                       isValidLocation(request.resource.data, busId);
+      // Al terminar el recorrido, el conductor que la publicó (o un admin) la retira.
+      allow delete: if isAuthenticated() &&
+                       (resource.data.driverId == request.auth.uid ||
+                        isAssignedToBus(request.auth.uid, busId) ||
+                        isAdmin(request.auth.uid));
+    }
+
+    // ---------- ETA por bus: lo escribe solo la Cloud Function (Admin SDK) ----------
+    match /ETA_Vehiculos/{busId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---------- Historial de recorridos (Puntos_GPS agrupados en lotes) ----------
+    match /Historial_Recorridos/{recorridoId} {
+      allow read: if isAuthenticated() &&
+                     (isAdmin(request.auth.uid) || resource.data.conductorId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+                       isDriver(request.auth.uid) &&
+                       request.resource.data.keys().hasOnly(['busId', 'conductorId', 'rutaId', 'inicio', 'estado']) &&
+                       request.resource.data.conductorId == request.auth.uid &&
+                       request.resource.data.busId is string &&
+                       request.resource.data.rutaId is string &&
+                       request.resource.data.inicio is timestamp &&
+                       request.resource.data.estado == 'activo' &&
+                       isAssignedToBus(request.auth.uid, request.resource.data.busId);
+      // Solo se permite cerrar el recorrido.
+      allow update: if isAuthenticated() &&
+                       resource.data.conductorId == request.auth.uid &&
+                       resource.data.estado == 'activo' &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fin', 'totalPuntos', 'estado']) &&
+                       request.resource.data.fin is timestamp &&
+                       request.resource.data.totalPuntos is int &&
+                       request.resource.data.estado == 'finalizado';
+      allow delete: if false;
+
+      match /Puntos_GPS/{loteId} {
+        function trip() {
+          return get(/databases/$(database)/documents/Historial_Recorridos/$(recorridoId)).data;
+        }
+
+        allow read: if isAuthenticated() &&
+                       (isAdmin(request.auth.uid) || trip().conductorId == request.auth.uid);
+        // Los lotes son inmutables: se crean una vez y no se modifican ni borran.
+        allow create: if isAuthenticated() &&
+                         trip().conductorId == request.auth.uid &&
+                         request.resource.data.keys().hasOnly(['indice', 'cantidad', 'puntos']) &&
+                         request.resource.data.indice is int &&
+                         request.resource.data.puntos is list &&
+                         request.resource.data.puntos.size() > 0 &&
+                         request.resource.data.puntos.size() <= 60 &&
+                         request.resource.data.cantidad == request.resource.data.puntos.size();
+        allow update, delete: if false;
+      }
     }
 
     match /Barrios/{barrioId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create, update, delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 
     match /Notificaciones/{notifId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && isAdmin(request.auth.uid);
       allow create, delete: if isAuthenticated() && isAdmin(request.auth.uid);
     }
 

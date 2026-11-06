@@ -91,7 +91,6 @@ export interface User{
   id?: string; // <-- Cambia number por string, y ponle el ? por si es opcional al crearlo
   name: string;
   email: string;
-  password: string;
   role: string;
   status: string;
 }

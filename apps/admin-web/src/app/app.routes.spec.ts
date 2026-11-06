@@ -1,5 +1,6 @@
 import { appRoutes } from './app.routes';
 import { environment } from '../environments/environment';
+import { adminGuard } from '../auth/auth.guard';
 
 describe('appRoutes', () => {
   const findRoute = (path: string) => appRoutes.find((route) => route.path === path);
@@ -36,7 +37,7 @@ describe('appRoutes', () => {
 
     expect(dashboardRoute).toBeDefined();
     expect(dashboardRoute?.canActivate?.length).toBeGreaterThan(0);
-    expect(typeof dashboardRoute?.data?.['authGuardPipe']).toBe('function');
+    expect(dashboardRoute?.canActivate).toContain(adminGuard);
     expect(dashboardRoute?.children?.map((child) => child.path)).toEqual([
       'home',
       'routes',

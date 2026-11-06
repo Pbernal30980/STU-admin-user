@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import { Firestore, collection, onSnapshot } from '@angular/fire/firestore';
 import * as L from 'leaflet';
+import { environment } from '../environments/environment';
+import { EtaStop, computeEta } from './bus-eta';
 
 interface RoutePathPoint {
   lat: number;
@@ -60,11 +62,20 @@ interface BusLiveLocation {
   timestampMs: number;
 }
 
-interface BusEtaEstimate {
-  etaMinutes: number | null;
+/** ETA calculado por la Cloud Function calcularETA (colección ETA_Vehiculos). */
+interface BusEtaDocument {
+  busId: string;
+  routeId: string;
   nextStopName: string;
+  nextStopEtaMinutes: number | null;
+  stopEtas: Record<string, number>;
 }
 
+/**
+ * Componente principal del portal público de consulta de rutas y tiempos estimados.
+ * Se conecta a Firestore en tiempo real para mostrar rutas, paradas, buses activos y
+ * una experiencia interactiva basada en mapa.
+ */
 @Component({
   standalone: true,
   selector: 'app-root',
@@ -73,11 +84,18 @@ interface BusEtaEstimate {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App implements AfterViewInit, OnDestroy {
+  protected readonly landingPageUrl = environment.production
+    ? '/'
+    : environment.appEnv === 'staging'
+      ? 'https://staging.stu.com/'
+      : 'http://localhost:4200/';
+
   private readonly firestore = inject(Firestore);
   private readonly routesCollection = collection(this.firestore, 'Rutas');
   private readonly stopsCollection = collection(this.firestore, 'Paradas');
   private readonly busesCollection = collection(this.firestore, 'Buses');
   private readonly activeLocationsCollection = collection(this.firestore, 'ubicaciones_activas');
+  private readonly busEtasCollection = collection(this.firestore, 'ETA_Vehiculos');
 
   mapContainer = viewChild<ElementRef<HTMLDivElement>>('mapContainer');
   bottomSheet = viewChild<ElementRef<HTMLElement>>('bottomSheet');
@@ -90,6 +108,7 @@ export class App implements AfterViewInit, OnDestroy {
   private stopsUnsubscribe: (() => void) | null = null;
   private busesUnsubscribe: (() => void) | null = null;
   private busLocationsUnsubscribe: (() => void) | null = null;
+  private busEtasUnsubscribe: (() => void) | null = null;
   private geolocationWatchId: number | null = null;
   private panelDragStartY = 0;
   private panelDragStartOffset = 0;
@@ -97,12 +116,12 @@ export class App implements AfterViewInit, OnDestroy {
   private readonly desktopBreakpoint = 768;
   private readonly routePalette = ['#2563eb', '#dc2626', '#16a34a'];
   private readonly staleThresholdMs = 120_000;
-  private readonly fallbackBusSpeedMps = 5.0; // 18 km/h - más realista para tráfico urbano
-  private readonly dwellTimePerStopSeconds = 30; // Tiempo de espera en cada parada intermedia
   private searchPreviousRouteId: string | null = null;
   private searchPreviousPanelExpanded = false;
   private suppressMapInteractionTracking = false;
   private shouldAutoFitMap = true;
+  private hasUserInteractedWithMap = false;
+  private hasCenteredOnUserLocation = false;
   private pendingFocusRouteId: string | null = null;
 
   private readonly resizeListener = () => {
@@ -112,6 +131,7 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly routes = signal<RouteDocument[]>([]);
   protected readonly stops = signal<StopDocument[]>([]);
+  protected readonly busEtas = signal<Map<string, BusEtaDocument>>(new Map());
   protected readonly buses = signal<BusDocument[]>([]);
   protected readonly busLocations = signal<BusLiveLocation[]>([]);
   protected readonly selectedRouteId = signal<string | null>(null);
@@ -173,6 +193,48 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly routesById = computed(() => new Map(this.routes().map((route) => [route.id, route])));
   protected readonly busesById = computed(() => new Map(this.buses().map((bus) => [bus.id, bus])));
 
+  /**
+   * ETA calculado en el navegador con el mismo algoritmo de la Cloud Function (bus-eta.ts).
+   * Se usa solo como respaldo cuando no existe ETA_Vehiculos/{bus}, por ejemplo sin plan Blaze.
+   */
+  protected readonly localBusEtas = computed(() => {
+    const busesById = this.busesById();
+    const routesById = new Map(this.routes().map((route) => [route.id, route]));
+    const stopsById = this.stopsById();
+    const etas = new Map<string, BusEtaDocument>();
+
+    this.busLocations().forEach((location) => {
+      const route = routesById.get(busesById.get(location.busId)?.routeId ?? '');
+      if (!route) {
+        return;
+      }
+
+      const stops: EtaStop[] = route.stopIds
+        .map((stopId) => stopsById.get(stopId))
+        .filter((stop): stop is StopDocument => Boolean(stop))
+        .map((stop) => ({ id: stop.id, name: stop.name, lat: stop.latitude, lng: stop.longitude }));
+
+      const result = computeEta(
+        { lat: location.lat, lng: location.lng, speed: location.speed, bearing: location.bearing },
+        stops,
+        route.pathCoordinates,
+      );
+      if (!result) {
+        return;
+      }
+
+      etas.set(location.busId, {
+        busId: location.busId,
+        routeId: route.id,
+        nextStopName: result.nextStopName,
+        nextStopEtaMinutes: result.nextStopEtaMinutes,
+        stopEtas: result.stopEtas,
+      });
+    });
+
+    return etas;
+  });
+
   protected readonly visibleBusLocations = computed(() => {
     const selectedRoute = this.selectedRoute();
     if (!selectedRoute) {
@@ -232,17 +294,8 @@ export class App implements AfterViewInit, OnDestroy {
         return;
       }
 
-      const routeStops = route.stopIds
-        .map((stopId) => this.stopsById().get(stopId))
-        .filter((stop): stop is StopDocument => Boolean(stop));
-
-      if (!routeStops.length) {
-        etaMap.set(route.id, null);
-        return;
-      }
-
       const bestEta = activeBuses
-        .map((location) => this.estimateBusEtaForRoute(location, route, routeStops).etaMinutes)
+        .map((location) => this.getBusEta(location.busId, route.id)?.nextStopEtaMinutes ?? null)
         .filter((value): value is number => value !== null)
         .sort((left, right) => left - right);
 
@@ -259,17 +312,16 @@ export class App implements AfterViewInit, OnDestroy {
     }
 
     const busesById = this.busesById();
-    const routeStops = this.selectedStops();
     const activeLocations = this.activeBusLocationsByRoute().get(route.id) ?? [];
 
     return activeLocations.map((location) => {
       const bus = busesById.get(location.busId);
-      const etaEstimate = this.estimateBusEtaForRoute(location, route, routeStops);
+      const eta = this.getBusEta(location.busId, route.id);
 
       return {
         plate: bus?.plate || location.busId,
-        etaMinutes: etaEstimate.etaMinutes,
-        nextStopName: etaEstimate.nextStopName,
+        etaMinutes: eta?.nextStopEtaMinutes ?? null,
+        nextStopName: eta?.nextStopName || 'Sin parada próxima',
       };
     });
   });
@@ -354,6 +406,7 @@ export class App implements AfterViewInit, OnDestroy {
     this.stopsUnsubscribe?.();
     this.busesUnsubscribe?.();
     this.busLocationsUnsubscribe?.();
+    this.busEtasUnsubscribe?.();
 
     if (this.geolocationWatchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.clearWatch(this.geolocationWatchId);
@@ -668,6 +721,22 @@ export class App implements AfterViewInit, OnDestroy {
         console.error('[user-web] Error al leer ubicaciones activas:', error);
       },
     );
+
+    // ETA calculado en el backend (Cloud Function calcularETA), modelo push.
+    this.busEtasUnsubscribe = onSnapshot(
+      this.busEtasCollection,
+      (snapshot) => {
+        const etas = new Map<string, BusEtaDocument>();
+        snapshot.docs.forEach((docSnapshot) => {
+          const eta = this.mapBusEtaDocument(docSnapshot.id, docSnapshot.data());
+          etas.set(eta.busId, eta);
+        });
+        this.busEtas.set(etas);
+      },
+      (error) => {
+        console.error('[user-web] Error al leer ETA de buses:', error);
+      },
+    );
   }
 
   private initMap(): void {
@@ -692,6 +761,7 @@ export class App implements AfterViewInit, OnDestroy {
 
     this.map.on('movestart zoomstart', () => {
       if (!this.suppressMapInteractionTracking) {
+        this.hasUserInteractedWithMap = true;
         this.shouldAutoFitMap = false;
       }
     });
@@ -715,11 +785,13 @@ export class App implements AfterViewInit, OnDestroy {
 
     this.geolocationWatchId = navigator.geolocation.watchPosition(
       (position) => {
-        this.userLocation.set({
+        const location = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy || 0,
-        });
+        };
+        this.centerOnInitialUserLocation(location);
+        this.userLocation.set(location);
         this.locationStatus.set('ready');
         this.locationMessage.set(
           position.coords.accuracy
@@ -743,6 +815,25 @@ export class App implements AfterViewInit, OnDestroy {
         timeout: 15000,
       },
     );
+  }
+
+  private centerOnInitialUserLocation(location: UserLocation): void {
+    if (this.hasCenteredOnUserLocation) {
+      return;
+    }
+
+    this.hasCenteredOnUserLocation = true;
+    if (!this.map || this.hasUserInteractedWithMap || this.selectedRoute()) {
+      return;
+    }
+
+    this.suppressMapInteractionTracking = true;
+    try {
+      this.map.setView([location.lat, location.lng], 15);
+      this.shouldAutoFitMap = false;
+    } finally {
+      this.suppressMapInteractionTracking = false;
+    }
   }
 
   private renderMapContent(): void {
@@ -1103,138 +1194,35 @@ export class App implements AfterViewInit, OnDestroy {
     return { label: 'Sin señal reciente', color: '#6b7280' };
   }
 
-  private estimateBusEtaForRoute(location: BusLiveLocation, route: RouteDocument, routeStops: StopDocument[]): BusEtaEstimate {
-    if (!routeStops.length) {
-      return { etaMinutes: null, nextStopName: 'Sin parada próxima' };
+  /** ETA del bus solo si corresponde a la ruta consultada. */
+  private getBusEta(busId: string, routeId: string): BusEtaDocument | null {
+    // Prioridad: ETA del backend (Cloud Function). Respaldo: cálculo local en el navegador.
+    const serverEta = this.busEtas().get(busId);
+    if (serverEta && serverEta.routeId === routeId) {
+      return serverEta;
     }
+    const localEta = this.localBusEtas().get(busId);
+    return localEta && localEta.routeId === routeId ? localEta : null;
+  }
 
-    const nearestStopIndex = routeStops.reduce<number>((bestIndex, stop, index) => {
-      const bestDistance = this.haversineMeters(
-        location.lat,
-        location.lng,
-        routeStops[bestIndex].latitude,
-        routeStops[bestIndex].longitude,
-      );
-      const currentDistance = this.haversineMeters(location.lat, location.lng, stop.latitude, stop.longitude);
-      return currentDistance < bestDistance ? index : bestIndex;
-    }, 0);
-
-    const nextStopIndex = this.getLikelyNextStopIndex(location, routeStops, nearestStopIndex);
-    const nextStop = routeStops[nextStopIndex] ?? routeStops[nearestStopIndex];
-
-    let distanceMeters = this.haversineMeters(location.lat, location.lng, nextStop.latitude, nextStop.longitude);
-    const routePath = this.getRoutePath(route);
-
-    if (routePath.length >= 2) {
-      const cumulativeDistances = this.buildCumulativePathDistances(routePath);
-      const busPathIndex = this.findNearestPathPointIndex(routePath, location.lat, location.lng);
-      const stopPathIndex = this.findNearestPathPointIndex(routePath, nextStop.latitude, nextStop.longitude);
-
-      if (busPathIndex >= 0 && stopPathIndex >= 0) {
-        const movingForward = nextStopIndex >= nearestStopIndex;
-        distanceMeters = this.estimateDistanceAlongPath(cumulativeDistances, busPathIndex, stopPathIndex, movingForward);
-      }
+  private mapBusEtaDocument(id: string, data: Record<string, unknown>): BusEtaDocument {
+    const rawStopEtas = data['etasParadas'];
+    const stopEtas: Record<string, number> = {};
+    if (rawStopEtas && typeof rawStopEtas === 'object') {
+      Object.entries(rawStopEtas as Record<string, unknown>).forEach(([stopId, minutes]) => {
+        if (typeof minutes === 'number' && Number.isFinite(minutes)) {
+          stopEtas[stopId] = minutes;
+        }
+      });
     }
-
-    // Suavizado de velocidad: Si la velocidad reportada es muy baja (bus frenando), usar el promedio
-    // Si la velocidad es alta, usar una mezcla para no ser volátil.
-    const reportedSpeed = location.speed > 0 ? location.speed : 0;
-    const effectiveSpeedMps = reportedSpeed > 2.0
-      ? (reportedSpeed * 0.3 + this.fallbackBusSpeedMps * 0.7)
-      : this.fallbackBusSpeedMps;
-
-    if (!Number.isFinite(distanceMeters) || effectiveSpeedMps <= 0) {
-      return { etaMinutes: null, nextStopName: nextStop?.name || 'Sin parada próxima' };
-    }
-
-    // Cálculo base: Tiempo de viaje + Tiempo de espera acumulado (Dwell Time)
-    // El dwell time solo aplica si hay paradas intermedias, pero aquí simplificamos
-    // asumiendo que llegar a la "próxima" incluye su propia desaceleración.
-    const travelTimeSeconds = distanceMeters / effectiveSpeedMps;
-    const totalTimeMinutes = Math.max(1, Math.round((travelTimeSeconds + this.dwellTimePerStopSeconds) / 60));
 
     return {
-      etaMinutes: totalTimeMinutes,
-      nextStopName: nextStop?.name || 'Sin parada próxima',
+      busId: this.readString(data, ['busId']) || id,
+      routeId: this.readString(data, ['rutaId']) || '',
+      nextStopName: this.readString(data, ['proximaParadaNombre']) || 'Sin parada próxima',
+      nextStopEtaMinutes: this.readNumber(data, ['etaProximaParadaMin']),
+      stopEtas,
     };
-  }
-
-  private getLikelyNextStopIndex(location: BusLiveLocation, routeStops: StopDocument[], nearestStopIndex: number): number {
-    if (routeStops.length <= 1) {
-      return nearestStopIndex;
-    }
-
-    const currentBearing = this.normalizeBearing(location.bearing);
-    const hasReliableBearing = Number.isFinite(currentBearing) && currentBearing > 0;
-
-    const forwardIndex = Math.min(routeStops.length - 1, nearestStopIndex + 1);
-    const backwardIndex = Math.max(0, nearestStopIndex - 1);
-
-    if (!hasReliableBearing || (forwardIndex === nearestStopIndex && backwardIndex === nearestStopIndex)) {
-      return forwardIndex !== nearestStopIndex ? forwardIndex : nearestStopIndex;
-    }
-
-    const nearestStop = routeStops[nearestStopIndex];
-    const forwardStop = routeStops[forwardIndex];
-    const backwardStop = routeStops[backwardIndex];
-
-    const forwardBearing = this.calculateBearing(nearestStop.latitude, nearestStop.longitude, forwardStop.latitude, forwardStop.longitude);
-    const backwardBearing = this.calculateBearing(nearestStop.latitude, nearestStop.longitude, backwardStop.latitude, backwardStop.longitude);
-
-    const forwardDiff = this.bearingDifference(currentBearing, forwardBearing);
-    const backwardDiff = this.bearingDifference(currentBearing, backwardBearing);
-
-    if (forwardDiff <= backwardDiff) {
-      return forwardIndex;
-    }
-
-    return backwardIndex;
-  }
-
-  private findNearestPathPointIndex(path: RoutePathPoint[], lat: number, lng: number): number {
-    if (!path.length) {
-      return -1;
-    }
-
-    return path.reduce<number>((bestIndex, point, index) => {
-      const bestDistance = this.haversineMeters(lat, lng, path[bestIndex].lat, path[bestIndex].lng);
-      const currentDistance = this.haversineMeters(lat, lng, point.lat, point.lng);
-      return currentDistance < bestDistance ? index : bestIndex;
-    }, 0);
-  }
-
-  private buildCumulativePathDistances(path: RoutePathPoint[]): number[] {
-    if (!path.length) {
-      return [];
-    }
-
-    const cumulative = [0];
-    for (let index = 1; index < path.length; index += 1) {
-      const previous = path[index - 1];
-      const current = path[index];
-      const segmentDistance = this.haversineMeters(previous.lat, previous.lng, current.lat, current.lng);
-      cumulative[index] = cumulative[index - 1] + segmentDistance;
-    }
-
-    return cumulative;
-  }
-
-  private estimateDistanceAlongPath(cumulative: number[], busIndex: number, stopIndex: number, movingForward: boolean): number {
-    if (!cumulative.length || busIndex < 0 || stopIndex < 0 || busIndex >= cumulative.length || stopIndex >= cumulative.length) {
-      return 0;
-    }
-
-    const directDistance = Math.abs(cumulative[stopIndex] - cumulative[busIndex]);
-
-    if (movingForward && stopIndex >= busIndex) {
-      return cumulative[stopIndex] - cumulative[busIndex];
-    }
-
-    if (!movingForward && busIndex >= stopIndex) {
-      return cumulative[busIndex] - cumulative[stopIndex];
-    }
-
-    return directDistance;
   }
 
   private readBoolean(data: Record<string, unknown>, keys: string[], defaultValue = false): boolean {
@@ -1370,44 +1358,6 @@ export class App implements AfterViewInit, OnDestroy {
   private extractEtaMinutes(etaLabel: string): number {
     const match = etaLabel.match(/\d+/);
     return match ? Number(match[0]) : Number.POSITIVE_INFINITY;
-  }
-
-  private haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-    const toRadians = (value: number) => (value * Math.PI) / 180;
-    const earthRadius = 6_371_000;
-    const dLat = toRadians(lat2 - lat1);
-    const dLng = toRadians(lng2 - lng1);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
-      Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return earthRadius * c;
-  }
-
-  private calculateBearing(lat1: number, lng1: number, lat2: number, lng2: number): number {
-    const toRadians = (value: number) => (value * Math.PI) / 180;
-    const toDegrees = (value: number) => (value * 180) / Math.PI;
-
-    const phi1 = toRadians(lat1);
-    const phi2 = toRadians(lat2);
-    const lambda = toRadians(lng2 - lng1);
-
-    const y = Math.sin(lambda) * Math.cos(phi2);
-    const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(lambda);
-    return this.normalizeBearing(toDegrees(Math.atan2(y, x)));
-  }
-
-  private normalizeBearing(value: number): number {
-    if (!Number.isFinite(value)) {
-      return 0;
-    }
-    return (value % 360 + 360) % 360;
-  }
-
-  private bearingDifference(a: number, b: number): number {
-    const diff = Math.abs(this.normalizeBearing(a) - this.normalizeBearing(b));
-    return Math.min(diff, 360 - diff);
   }
 
   private updateViewportMode(): void {

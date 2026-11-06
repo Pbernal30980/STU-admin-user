@@ -1,9 +1,7 @@
 import { Route } from '@angular/router';
 import { environment } from '../environments/environment';
 
-import { AuthGuard, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
-
-const redirectUnauthorizedToLogin = () => redirectUnauthorizedTo(['/login']);
+import { adminGuard } from '../auth/auth.guard';
 
 export const appRoutes: Route[] = [
   {
@@ -49,8 +47,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'dashboard',
-    canActivate: [AuthGuard],
-    data: { authGuardPipe: redirectUnauthorizedToLogin },
+    canActivate: [adminGuard],
     loadComponent: () => import('./administrativePanel/pages/dashboard-page/dashboard-page.component'),
     children: [
       {

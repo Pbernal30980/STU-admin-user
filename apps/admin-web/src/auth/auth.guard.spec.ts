@@ -1,22 +1,38 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { authGuard } from './auth.guard';
+import { Auth } from '@angular/fire/auth';
+import { of } from 'rxjs';
+import { adminGuard } from './auth.guard';
 import { environment } from '../environments/environment';
+import { GtuAuthService } from '../app/administrativePanel/services/gtu-auth.service';
 
-describe('authGuard', () => {
-  const navigate = jest.fn();
+const mockAuthState = jest.fn();
+
+jest.mock('@angular/fire/auth', () => ({
+  Auth: class {},
+  authState: (...args: unknown[]) => mockAuthState(...args),
+}));
+
+jest.mock('../app/administrativePanel/services/gtu-auth.service', () => ({
+  GtuAuthService: class {},
+}));
+
+describe('adminGuard', () => {
+  const loginTree = { url: '/login' };
+  const createUrlTree = jest.fn(() => loginTree);
+  const isAdmin = jest.fn();
   const originalAuthBypass = environment.authBypass;
 
-  beforeEach(() => {
-    localStorage.clear();
-    navigate.mockReset();
+  const runGuard = () =>
+    TestBed.runInInjectionContext(() => adminGuard({} as never, {} as never)) as Promise<unknown>;
 
+  beforeEach(() => {
+    jest.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: Router,
-          useValue: { navigate },
-        },
+        { provide: Router, useValue: { createUrlTree } },
+        { provide: Auth, useValue: {} },
+        { provide: GtuAuthService, useValue: { isAdmin } },
       ],
     });
   });
@@ -25,33 +41,32 @@ describe('authGuard', () => {
     environment.authBypass = originalAuthBypass;
   });
 
-  it('should allow access in bypass mode and seed dev session', () => {
+  it('permite el acceso en modo bypass de desarrollo', async () => {
     environment.authBypass = true;
-
-    const result = TestBed.runInInjectionContext(() => authGuard());
-
-    expect(result).toBe(true);
-    expect(localStorage.getItem('accessToken')).toBe('dev-bypass-token');
-    expect(localStorage.getItem('userRole')).toBe('ADMIN');
-    expect(navigate).not.toHaveBeenCalled();
+    await expect(runGuard()).resolves.toBe(true);
   });
 
-  it('should deny access and navigate to login when token is missing', () => {
+  it('redirige al login si no hay sesión', async () => {
     environment.authBypass = false;
+    mockAuthState.mockReturnValue(of(null));
 
-    const result = TestBed.runInInjectionContext(() => authGuard());
-
-    expect(result).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    await expect(runGuard()).resolves.toBe(loginTree);
+    expect(createUrlTree).toHaveBeenCalledWith(['/login']);
   });
 
-  it('should allow access when token exists', () => {
+  it('redirige al login si la sesión no es de administrador (p. ej. un conductor)', async () => {
     environment.authBypass = false;
-    localStorage.setItem('accessToken', 'token-123');
+    mockAuthState.mockReturnValue(of({ uid: 'driver-1' }));
+    isAdmin.mockResolvedValue(false);
 
-    const result = TestBed.runInInjectionContext(() => authGuard());
+    await expect(runGuard()).resolves.toBe(loginTree);
+  });
 
-    expect(result).toBe(true);
-    expect(navigate).not.toHaveBeenCalled();
+  it('permite el acceso a un administrador', async () => {
+    environment.authBypass = false;
+    mockAuthState.mockReturnValue(of({ uid: 'admin-1' }));
+    isAdmin.mockResolvedValue(true);
+
+    await expect(runGuard()).resolves.toBe(true);
   });
 });

@@ -303,6 +303,13 @@ textarea {
 	width: 100%;
 }
 
+.top-bar-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex: 0 0 auto;
+}
+
 .brand-lockup {
 	display: flex;
 	align-items: center;
@@ -354,6 +361,34 @@ textarea {
 	color: rgb(var(--color-stu-text));
 	box-shadow: 0 10px 24px rgb(15 23 42 / 0.08);
 	transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.landing-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	min-height: 2.9rem;
+	padding: 0 0.75rem;
+	border: 1px solid rgb(var(--color-stu-border) / 0.85);
+	border-radius: 999px;
+	background: rgb(var(--color-stu-panel) / 0.92);
+	color: rgb(var(--color-stu-text));
+	font-size: 0.82rem;
+	font-weight: 700;
+	text-decoration: none;
+	box-shadow: 0 10px 24px rgb(15 23 42 / 0.08);
+	transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.landing-link:hover {
+	transform: translateY(-1px);
+}
+
+.landing-link svg {
+	width: 1rem;
+	height: 1rem;
+	fill: currentColor;
 }
 
 .theme-toggle:hover {

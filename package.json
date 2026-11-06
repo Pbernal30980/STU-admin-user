@@ -9,14 +9,17 @@
   ],
   "scripts": {
     "nx": "nx",
-    "start": "nx run-many --target=serve --all",
+    "start:all": "nx run-many --target=serve --projects=landing-page,user-web,admin-web",
     "build": "nx run-many --target=build --all",
-    "test": "nx run-many --target=test --all"
+    "test": "nx run-many --target=test --all",
+    "build:prod": "nx run admin-web:build:production && nx run user-web:build:production",
+    "deploy:hosting": "npm run build:prod && npx -y firebase-tools@latest deploy --only hosting"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^19.2.25",
     "@angular-devkit/core": "^19.2.25",
     "@angular-devkit/schematics": "^19.2.25",
+    "@angular/build": "^19.2.25",
     "@angular/cli": "^19.2.25",
     "@angular/compiler-cli": "^19.2.21",
     "@angular/language-service": "^19.2.21",

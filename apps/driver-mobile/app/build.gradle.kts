@@ -56,7 +56,16 @@ extensions.configure<ApplicationExtension>("android") {
 
     packaging {
         resources {
-            excludes += listOf("META-INF/*.kotlin_module")
+            excludes += listOf(
+                "META-INF/*.kotlin_module",
+                "META-INF/LICENSE.md",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE-notice.md",
+                "META-INF/NOTICE.md",
+                "META-INF/NOTICE",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1"
+            )
         }
     }
 

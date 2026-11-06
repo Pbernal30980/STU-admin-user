@@ -1,0 +1,48 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+:root {
+	--color-stu-bg: 241 245 249;
+	--color-stu-panel: 255 255 255;
+	--color-stu-accent: 220 38 38;
+	--color-stu-text: 15 23 42;
+	--color-stu-input: 226 232 240;
+	--color-stu-border: 203 213 225;
+}
+
+.dark {
+	--color-stu-bg: 27 28 40;
+	--color-stu-panel: 36 37 53;
+	--color-stu-accent: 231 76 60;
+	--color-stu-text: 248 250 252;
+	--color-stu-input: 22 23 34;
+	--color-stu-border: 63 63 70;
+}
+
+html,
+body {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	font-family: 'Poppins', sans-serif;
+	background:
+		radial-gradient(circle at top, rgb(255 255 255 / 0.85) 0, transparent 40%),
+		linear-gradient(180deg, rgb(var(--color-stu-bg)) 0%, rgb(var(--color-stu-bg)) 100%);
+	color: rgb(var(--color-stu-text));
+	transition: background-color 220ms ease, color 220ms ease;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+:focus-visible {
+	outline: 2px solid rgb(var(--color-stu-accent));
+	outline-offset: 2px;
+}
+
+::selection {
+	background: rgb(var(--color-stu-accent) / 0.2);
+	color: rgb(var(--color-stu-text));
+}

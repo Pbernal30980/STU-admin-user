@@ -24,6 +24,8 @@ export default class UsersPageComponent {
   emailError = signal<string | null>(null);
   passwordError = signal<string | null>(null);
   roleError = signal<string | null>(null);
+  accountActionError = signal<string | null>(null);
+  accountActionSuccess = signal<string | null>(null);
 
   usersForm = computed<Form[]>(() => {
     const currentRole = this.roleValue();
@@ -117,6 +119,29 @@ export default class UsersPageComponent {
     } catch (error: any) {
       console.error('[UsersPage] Error al crear usuario:', error.message || error);
     }
+  }
+
+  async deleteUser(userId: string | number) {
+    this.accountActionError.set(null);
+    this.accountActionSuccess.set(null);
+    try {
+      await this.service.deleteUser(userId);
+      this.accountActionSuccess.set('El usuario se eliminó correctamente.');
+    } catch (error) {
+      console.error('[UsersPage] Error al eliminar usuario:', error);
+      this.accountActionError.set(this.errorMessage(error));
+    }
+  }
+
+  private errorMessage(error: unknown): string {
+    const firebaseError = error as { code?: unknown; message?: unknown; details?: unknown };
+    const code = typeof firebaseError?.code === 'string' ? firebaseError.code : '';
+    const message = typeof firebaseError?.message === 'string' ? firebaseError.message : '';
+
+    if (typeof firebaseError?.details === 'string' && firebaseError.details) {
+      return firebaseError.details;
+    }
+    return message || 'Ocurrió un error al administrar el usuario.';
   }
 
   resetForm() {

@@ -25,6 +25,12 @@
       },
       "configurations": {
         "production": {
+          "fileReplacements": [
+            {
+              "replace": "apps/user-web/src/environments/environment.ts",
+              "with": "apps/user-web/src/environments/environment.prod.ts"
+            }
+          ],
           "budgets": [
             {
               "type": "initial",
@@ -38,6 +44,17 @@
             }
           ],
           "outputHashing": "all"
+        },
+        "staging": {
+          "fileReplacements": [
+            {
+              "replace": "apps/user-web/src/environments/environment.ts",
+              "with": "apps/user-web/src/environments/environment.staging.ts"
+            }
+          ],
+          "optimization": true,
+          "extractLicenses": false,
+          "sourceMap": true
         },
         "development": {
           "optimization": false,
@@ -56,6 +73,9 @@
       "configurations": {
         "production": {
           "buildTarget": "user-web:build:production"
+        },
+        "staging": {
+          "buildTarget": "user-web:build:staging"
         },
         "development": {
           "buildTarget": "user-web:build:development"

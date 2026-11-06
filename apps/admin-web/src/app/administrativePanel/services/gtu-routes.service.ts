@@ -5,6 +5,11 @@ import { GtuStopsService } from './gtu-stops.service';
 import { GtuNotificationService } from './gtu-notification.service';
 import { Firestore, collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot } from '@angular/fire/firestore';
 
+/**
+ * Servicio central para la administración de rutas del panel web.
+ * Coordina la lectura desde Firestore, la preparación de recorridos y la generación
+ * de previews geométricos para que el editor de rutas pueda trabajar con datos consistentes.
+ */
 @Injectable({ providedIn: 'root' })
 export class GtuRoutesService {
   neighborhoodsService = inject(GtuNeighborhoodsService);
@@ -373,6 +378,11 @@ export class GtuRoutesService {
     this.clearPathPreview();
   }
 
+  /**
+   * Genera una vista previa del recorrido de una ruta basada en las paradas seleccionadas.
+   * Utiliza OSRM para obtener una geometría de ruta compatible con Leaflet y la almacena
+   * en el estado del editor para su posterior persistencia en Firestore.
+   */
   async generateRoutePath(stops: Stops[]) {
     if (stops.length < 2) {
       throw new Error('La ruta necesita al menos dos paradas.');

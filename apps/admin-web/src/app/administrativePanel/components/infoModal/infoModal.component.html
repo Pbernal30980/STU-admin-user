@@ -56,13 +56,6 @@
         </div>
       }
 
-      @if (item().password && item().role === 'DRIVER') {
-        <div class="flex justify-between items-center border-b border-stu-border/30 pb-2">
-          <span class="font-semibold text-stu-text/60">Contraseña:</span>
-          <span class="font-mono font-semibold text-stu-text truncate max-w-[200px]" [title]="item().password">{{item().password}}</span>
-        </div>
-      }
-      
       @if (item().role) {
         <div class="flex justify-between items-center border-b border-stu-border/30 pb-2">
           <span class="font-semibold text-stu-text/60">Rol asignado:</span>

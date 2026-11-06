@@ -1,8 +1,9 @@
 {
   "name": "functions",
   "scripts": {
-    "lint": "node -e \"const { spawnSync } = require('node:child_process'); const result = spawnSync('eslint', ['src/index.ts'], { stdio: 'inherit', shell: true, env: { ...process.env, ESLINT_USE_FLAT_CONFIG: 'false' } }); process.exit(result.status ?? 1);\"",
+    "lint": "node -e \"const { spawnSync } = require('node:child_process'); const result = spawnSync('eslint', ['src/index.ts', 'src/eta.ts', 'src/roles.ts'], { stdio: 'inherit', shell: true, env: { ...process.env, ESLINT_USE_FLAT_CONFIG: 'false' } }); process.exit(result.status ?? 1);\"",
     "build": "tsc",
+    "test": "tsc && node --test lib/eta.test.js lib/roles.test.js",
     "build:watch": "tsc --watch",
     "serve": "npm run build && npx -y firebase-tools@latest emulators:start --only functions",
     "shell": "npm run build && npx -y firebase-tools@latest functions:shell",

@@ -40,33 +40,23 @@ class LocationRepositoryImpl @Inject constructor(
         return nmeaParser.parse(raw)
     }
 
-    override suspend fun startTracking(busId: String, driverId: String) {
+    override suspend fun startTracking(busId: String, driverId: String, routeId: String) {
         _isTracking.value = true
         currentBusId = busId
         val intent = Intent(context, LocationForegroundService::class.java).apply {
             action = LocationForegroundService.ACTION_START
             putExtra(LocationForegroundService.EXTRA_BUS_ID, busId)
             putExtra(LocationForegroundService.EXTRA_DRIVER_ID, driverId)
+            putExtra(LocationForegroundService.EXTRA_ROUTE_ID, routeId)
         }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            context.startForegroundService(intent)
-        } else {
-            context.startService(intent)
-        }
+        // minSdk 26 (Android 8.0): startForegroundService siempre está disponible.
+        context.startForegroundService(intent)
     }
 
     override suspend fun stopTracking() {
         _isTracking.value = false
-        val busIdToClear = currentBusId
-
-        if (!busIdToClear.isNullOrBlank()) {
-            runCatching {
-                locationDataSource.clearLocation(busIdToClear)
-            }.onFailure { error ->
-                Timber.e(error, "Error clearing active location for bus: $busIdToClear")
-            }
-        }
-
+        // El servicio retira la ubicación activa y cierra el historial al detenerse
+        // (después de la última escritura), así el documento no reaparece.
         currentBusId = null
         val intent = Intent(context, LocationForegroundService::class.java).apply {
             action = LocationForegroundService.ACTION_STOP

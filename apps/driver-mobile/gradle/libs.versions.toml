@@ -2,7 +2,7 @@
 agp = "9.3.0"
 kotlin = "2.2.10"
 compileSdk = "35"
-minSdk = "24"
+minSdk = "26"
 targetSdk = "34"
 javaVersion = "17"
 

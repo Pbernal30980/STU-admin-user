@@ -115,6 +115,7 @@ data class NmeaData(
     val speed: Double = 0.0,
     val bearing: Double = 0.0,
     val accuracy: Double = 0.0,
+    val hdop: Double = 0.0,
     val fixQuality: Int = 0,
     val satellites: Int = 0,
     val timestamp: Date = Date(),
