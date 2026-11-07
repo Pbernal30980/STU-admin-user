@@ -71,7 +71,8 @@
               "maximumError": "8kb"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "baseHref": "/admin/"
         },
         "staging": {
           "fileReplacements": [
