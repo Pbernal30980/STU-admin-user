@@ -1,213 +1,160 @@
 # STU - Sistema de Transporte Urbano
 
 ## Visión general
-STU es un monorepo orientado a construir un ecosistema de movilidad urbana con tres superficies de producto alineadas alrededor de una misma fuente de datos y reglas de negocio:
+STU es un monorepo que implementa un prototipo de geolocalización de transporte público para municipios pequeños (caso de estudio: Calima El Darién). Tiene cuatro superficies de producto que comparten una misma base de datos y reglas de negocio:
 
-- admin-web: panel administrativo para gestionar rutas, paradas, barrios, usuarios, buses y asignaciones.
-- user-web: portal público para consultar rutas, visualizar trayectorias en mapa y estimar tiempos de llegada.
-- driver-mobile: aplicación Android para conductores, pensada para registrar ubicaciones en tiempo real y acompañar la operación del sistema.
+- **landing-page**: página de entrada que dirige al portal del pasajero o al panel administrativo.
+- **user-web**: portal público del pasajero (sin inicio de sesión) para consultar rutas, ver los buses en el mapa en tiempo real y su tiempo estimado de llegada (ETA).
+- **admin-web**: panel administrativo para gestionar rutas, paradas, barrios, usuarios, buses y asignaciones.
+- **driver-mobile**: aplicación Android para conductores que captura y transmite la ubicación del bus en segundo plano.
 
-El objetivo del proyecto es mejorar la operación del transporte público mediante información en tiempo real, trazabilidad operativa y una experiencia más clara tanto para administradores como para usuarios finales.
+## Enlaces publicados
+Las tres webs se publican en Firebase Hosting bajo un solo enlace:
 
-## Estado del proyecto
-El repositorio se encuentra en una fase funcional estable y en consolidación de calidad. Se prioriza la robustez, la prevención de regresiones y la documentación técnica como parte del ciclo de evolución del producto.
+| Dirección | Contenido |
+|---|---|
+| https://stu-calima.web.app/ | Landing page (enlace para compartir) |
+| https://stu-calima.web.app/app/ | Portal del pasajero (user-web) |
+| https://stu-calima.web.app/admin/ | Panel administrativo (admin-web) |
+
+`https://stu-calima-admin.web.app` redirige a `/admin/`. No hace falta tener nada corriendo en un computador para usar estas páginas.
 
 ## Arquitectura del repositorio
-El proyecto está organizado como un monorepo con Nx y separa claramente los distintos productos y bibliotecas compartidas:
-
 ```text
 STU-admin-user/
   apps/
-    admin-web/          # panel administrativo
-    admin-web-e2e/      # pruebas E2E de administración
-    user-web/           # frontend para usuarios
-    user-web-e2e/       # pruebas E2E del portal público
-    driver-mobile/      # app Android para conductores
-  libs/
-    core-api/           # integración y contratos de API
-    core-models/        # modelos compartidos
-    feature-maps/       # lógica geoespacial reutilizable
-    feature-realtime/   # lógica de eventos en tiempo real
-    shared-ui/          # componentes UI compartidos
-  functions/            # funciones backend o utilidades serverless
+    landing-page/       # página de entrada (/)
+    user-web/           # portal del pasajero (/app/)
+    admin-web/          # panel administrativo (/admin/)
+    *-e2e/              # pruebas E2E (Playwright)
+    driver-mobile/      # app Android del conductor
+  functions/            # Cloud Functions (ETA y gestión de cuentas)
+  docs/                 # documentación técnica (modelo de datos, despliegue)
+  scripts/              # build y despliegue de Hosting
+  firestore.rules       # reglas de seguridad (única fuente; también las usa el emulador)
+  firebase.json         # Hosting, Firestore y Functions
 ```
 
 ## Stack tecnológico
-### Frontend web
-- Angular 19 con componentes standalone.
-- TypeScript como lenguaje principal.
-- SCSS/Tailwind para estilos.
-- RxJS y signals para estado reactivo.
-- Firebase Angular SDK para integrar autenticación y Firestore.
-
-### Aplicación móvil
-- Kotlin para la capa de negocio y presentación.
-- Gradle con Kotlin DSL.
-- Hilt para inyección de dependencias.
-- Room para persistencia local.
-- MapLibre para visualización geoespacial.
-- Firebase Auth y Firestore para sincronización con el backend.
-- WorkManager y servicios en primer plano para tracking de ubicación.
-
-### Infraestructura y servicios
-- Firebase Authentication.
-- Firestore como base de datos en tiempo real.
-- Firebase Emulator Suite para desarrollo local.
-- Nx como orquestador del monorepo.
-- Jest para pruebas unitarias en web.
-- Jacoco para cobertura en Android.
+- **Web**: Angular 19 (componentes standalone, signals), TypeScript, SCSS/Tailwind, Leaflet + OpenStreetMap.
+- **Móvil**: Kotlin, Android 8.0+ (minSdk 26), Hilt, Room, MapLibre, Fused Location Provider y un Foreground Service de tipo `location`.
+- **Backend**: Firebase (Authentication, Cloud Firestore, Cloud Functions, Hosting).
+- **Herramientas**: Nx, Jest, Playwright, JaCoCo, Firebase Emulator Suite.
 
 ## Funcionalidades principales
-### admin-web
-- Gestión de rutas, paradas, barrios, usuarios y buses.
-- Envío desde la lista de usuarios de enlaces oficiales para que los conductores restablezcan su contraseña.
-- Eliminación de cuentas de administrador pendiente de habilitar un backend con protecciones seguras.
-- Creación y edición de rutas con validación de selección de paradas y barrios.
-- Generación de recorridos mediante integración con OSRM.
-- Panel operativo con navegación por secciones y flujos guiados.
-- Pruebas unitarias sobre servicios, páginas y componentes clave.
+### driver-mobile
+- Inicio de sesión solo para cuentas con rol de conductor; "Iniciar recorrido" solo con bus asignado.
+- Captura en segundo plano: cada 5 s en movimiento y como máximo cada 30 s detenido (`SamplingPolicy`).
+- Envío de la ubicación a `ubicaciones_activas/{busId}` con la marca temporal del dispositivo; funciona sin conexión (caché offline de Firestore).
+- Historial del recorrido en lotes de 60 puntos (`Historial_Recorridos/{id}/Puntos_GPS`).
+- Prueba de concepto NMEA 0183: en builds de depuración guarda las tramas crudas en `files/nmea/*.log`.
 
 ### user-web
-- Consulta de rutas en tiempo real desde Firestore.
-- Centrado inicial del mapa en la ubicación del visitante cuando concede permiso de geolocalización.
-- Visualización geoespacial usando Leaflet.
-- Búsqueda por nombre de ruta o parada asociada.
-- Estimación de tiempos de llegada a partir de ubicaciones activas de buses.
-- Panel interactivo orientado a consulta rápida y experiencia móvil.
+- Rutas, paradas y buses en tiempo real con listeners de Firestore (sin polling).
+- ETA a la siguiente parada: lo lee de `ETA_Vehiculos` (Cloud Function) y, si no existe, lo calcula en el navegador con el mismo algoritmo (`apps/user-web/src/app/bus-eta.ts`).
+- Búsqueda por ruta o parada y centrado en la ubicación del visitante.
 
-### driver-mobile
-- Inicio y fin de tracking de ubicación.
-- Integración con rutas asignadas al conductor.
-- Visualización del recorrido en mapa.
-- Envío de ubicaciones a Firestore para alimentar la vista pública.
-- Arquitectura limpia con separación en data, domain y presentation.
+### admin-web
+- Solo admite cuentas con rol de administrador (login y guard de rutas).
+- Gestión de rutas, paradas, barrios, usuarios, buses y asignaciones de conductor.
+- Generación de recorridos con OSRM.
 
-## Modelo de datos y flujo de negocio
-El sistema utiliza colecciones y entidades principales para conectar los productos:
-
-- Rutas: información general, paradas ordenadas, puntos del recorrido y estado operativo.
-- Paradas: ubicación, nombre y descripción.
-- Buses: placa, estado y asignación a ruta.
-- ubicacion_es_activas: ubicaciones en vivo de buses para estimar ETA y mostrar movilidad.
-- Asignaciones de conductor: vinculación entre conductor, bus y ruta.
-
-Este diseño permite que la información se actualice de manera centralizada y se represente consistentemente en todos los clientes.
-
-## Estrategia de calidad y TDD
-El proyecto sigue una estrategia pragmática de desarrollo guiada por pruebas y prevención de regresiones.
-
-### Principios aplicados
-- Desarrollo guiado por pruebas para cambios críticos y fixes de regresión.
-- Revisión de comportamiento real antes de cerrar cambios funcionales.
-- Cobertura mínima como referencia de calidad en las aplicaciones afectadas.
-- Validación continua de servicios, páginas y flujos de negocio.
-
-### Cobertura y calidad
-- admin-web: cobertura respaldada con Jest y pruebas sobre servicios y vistas.
-- user-web: pruebas orientadas a validar interacción, búsqueda y lógica de mapa.
-- driver-mobile: cobertura con Jacoco y pruebas unitarias de casos de uso y repositorios.
-
-### Umbrales de referencia
-- admin-web: branches 20, functions 22, lines 30, statements 30.
-- user-web: branches 25, functions 40, lines 40, statements 40.
-- driver-mobile: ratios mínimas de línea, instrucción y clase establecidas en Gradle.
+## Modelo de datos
+La relación entre el modelo de datos del anteproyecto y las colecciones implementadas está en [docs/modelo-de-datos.md](docs/modelo-de-datos.md). Colecciones principales: `Rutas`, `Paradas`, `Buses`, `Usuarios`, `Asignaciones`, `ubicaciones_activas`, `Historial_Recorridos`, `ETA_Vehiculos` y `Notificaciones`.
 
 ## Requisitos de desarrollo
-### Requisitos previos
-- Node.js y npm.
-- Java 17 para la app Android.
-- Android SDK o Android Studio.
-- Gradle instalado localmente o accesible desde el entorno.
-- Firebase CLI opcional para emuladores.
+- Node.js (LTS) y npm.
+- Java 17 y Android SDK (Android Studio) para la app móvil.
+- Firebase CLI (se usa con `npx -y firebase-tools@latest`, no requiere instalación global).
 
-## Comandos de uso rápido
+## Desarrollo local
 ### Instalar dependencias
 ```bash
 npm install
 ```
 
-### Ejecutar todas las apps web
+### Levantar las tres webs con un solo comando
 ```bash
 npm run start:all
 ```
 
-### Ejecutar pruebas generales del monorepo
-```bash
-npm run test
-```
+| Web | Dirección local |
+|---|---|
+| landing-page | http://localhost:4200 |
+| user-web | http://localhost:4201 |
+| admin-web | http://localhost:4202 |
 
-### Levantar admin-web
+- La salida de las tres apps se muestra junta en la consola, con el nombre de cada proyecto como prefijo.
+- Se detienen todas con `Ctrl + C`.
+- Si aparece un error de puerto en uso, ya hay otra instancia corriendo (por ejemplo, un `nx serve` abierto en otra terminal): ciérrala antes de ejecutar `start:all`.
+- En local, los botones de la landing llevan a `localhost:4201` y `localhost:4202`. En producción llevan a `/app/` y `/admin/`.
+
+### Levantar una sola web
+```bash
+npx nx serve landing-page
+```
+```bash
+npx nx serve user-web
+```
 ```bash
 npx nx serve admin-web
 ```
 
-### Levantar user-web
+### Pruebas
 ```bash
-npx nx serve user-web
+npm run test
 ```
+Ejecuta las pruebas de todos los proyectos uno a la vez (en Windows, correrlas en paralelo junto con los servidores de desarrollo puede provocar fallas por falta de recursos).
 
-### Ejecutar pruebas de admin-web con cobertura
 ```bash
 npx nx test admin-web --coverage
 ```
-
-### Ejecutar pruebas de user-web con cobertura
 ```bash
-npx nx test user-web --coverage
+cd functions && npm test
 ```
-
-### Validar pruebas y cobertura de driver-mobile
 ```powershell
 cd apps/driver-mobile
 & 'C:\Gradle\gradle-9.6.1\bin\gradle.bat' app:testDebugUnitTest app:jacocoDebugUnitTestCoverageVerification
 ```
 
-## Operación local
-### Puertos por defecto
-- admin-web: 4200.
-- user-web: 4201.
+### Emuladores de Firebase
+`apps/driver-mobile/emulators/` incluye scripts y datos semilla. El emulador usa el mismo `firestore.rules` de la raíz.
 
-### Emuladores Firebase
-El proyecto incluye scripts y configuraciones para trabajar con Firebase Emulator Suite en el módulo mobile, útiles para validar reglas, autenticación y Firestore sin depender del entorno remoto.
-
-### Administración de cuentas
-El panel no ofrece por ahora acciones para cambiar o restablecer las contraseñas de conductores. La eliminación segura de administradores y la actualización directa de contraseñas requieren Cloud Functions; actualmente esa eliminación queda deshabilitada en la interfaz hasta que el proyecto pueda desplegarlas.
-
-Cuando esté disponible la facturación de Firebase, despliega las funciones y reglas en el mismo proyecto que utiliza admin-web:
-
+## Publicación (Firebase Hosting, plan gratuito)
 ```bash
-npx -y firebase-tools@latest deploy --project <PROJECT_ID> --only functions,firestore:rules
+npm run deploy:hosting
+```
+1. `npm run build:prod` ejecuta `scripts/build-hosting.js`, que compila las tres webs en modo producción y las reúne en `dist/hosting` (landing en `/`, user-web en `/app/`, admin-web en `/admin/`).
+2. Luego despliega en el sitio `stu-calima` y deja `stu-calima-admin` como redirección.
+
+Las páginas HTML se sirven sin caché (cada visita recibe la última versión) y los archivos JS/CSS con hash se guardan en caché un año.
+
+Para desplegar solo las reglas de Firestore:
+```bash
+npx -y firebase-tools@latest deploy --only firestore:rules
 ```
 
-La función valida la sesión y el rol administrativo antes de actuar. Al habilitarla, no permitirá eliminar la cuenta propia, la cuenta protegida ni al último administrador. En la primera operación de administración también elimina los campos heredados de contraseñas en texto plano de los documentos de `Usuarios`; las nuevas cuentas ya no guardan esos campos. El despliegue de Cloud Functions requiere que el proyecto Firebase tenga habilitado el plan de facturación correspondiente.
+## Pendiente: activar Cloud Functions (requiere plan Blaze)
+Sin Blaze el sistema funciona: ubicación en vivo, historial, ETA (calculado en el navegador), roles y reglas. Cuando se active el plan Blaze:
 
-## Buenas prácticas recomendadas para contribuir
-- Mantener cambios enfocados y descritos con claridad.
-- Priorizar pruebas antes de cerrar cambios de lógica compleja.
-- Documentar decisiones técnicas relevantes en el código o en la documentación del módulo.
-- Revisar impacto en los flujos de rutas, paradas, autenticación y mapping antes de publicar cambios.
-- Mantener coherencia entre modelos, servicios, vistas y pruebas.
+1. Configurar una **alerta de presupuesto** (por ejemplo US$1) en Google Cloud → Facturación → Presupuestos y alertas.
+2. Desplegar funciones y reglas:
+   ```bash
+   npx -y firebase-tools@latest deploy --only functions,firestore:rules
+   ```
+   - `calcularETA`: calcula el ETA en el backend y lo escribe en `ETA_Vehiculos/{bus}`. La web lo usa automáticamente.
+   - `createUserAccount` y `manageUserAccount`: crear cuentas con rol, cambiar contraseñas de conductores y eliminar usuarios.
+3. Asignar los roles (custom claims) a las cuentas existentes. No requiere Blaze y puede hacerse antes:
+   ```bash
+   cd functions
+   node scripts/sync-role-claims.js --project stu-calima
+   node scripts/sync-role-claims.js --project stu-calima --apply
+   ```
+   El primero solo simula; el segundo aplica. Requiere `gcloud auth application-default login`. Luego cada usuario debe cerrar e iniciar sesión.
+4. Poner `serverAccountManagement: true` en `apps/admin-web/src/environments/environment*.ts` y volver a publicar con `npm run deploy:hosting`.
+5. Cuando todas las cuentas tengan claim, quitar en `firestore.rules`, `FirestoreAuthDataSource.kt`, `gtu-auth.service.ts` y `functions/src/index.ts` la alternativa de transición que lee el rol desde `Usuarios.Rol`.
 
-## Roadmap sugerido
-- Incrementar gradualmente los umbrales de cobertura por aplicación.
-- Unificar la estrategia de quality gates entre web y mobile.
-- Fortalecer la trazabilidad de cambios con evidencia de pruebas en cada pull request.
-- Expandir la documentación de módulos críticos y reglas de negocio.
-
-## Preparación para producción
-### Consideraciones de despliegue
-- Las apps web están preparadas para separar configuración por entorno mediante archivos de ambiente explícitos.
-- Los entornos de desarrollo, staging y producción deben completarse con valores reales de Firebase y endpoints antes del despliegue.
-- Las reglas de Firestore fueron endurecidas para reducir accesos excesivamente amplios y aproximar un modelo más seguro para producción.
-
-### Recomendaciones operativas
-- Mantener un proyecto Firebase separado por ambiente y evitar mezclar datos de desarrollo con producción.
-- Definir un flujo de despliegue claro para admin-web, user-web y driver-mobile con validación previa en staging.
-- Revisar periódicamente los índices de Firestore y las consultas más frecuentes para evitar cuellos de botella operativos.
-- Considerar la migración de lógica sensible a Cloud Functions cuando el volumen de negocio crezca.
-
-## Audiencia objetivo
-Este repositorio está dirigido a:
-- equipos de desarrollo que extienden el ecosistema STU;
-- QA e ingeniería de calidad que validan regresiones;
-- stakeholders técnicos que necesitan comprender el estado real del sistema.
+## Estrategia de calidad
+- Pruebas unitarias en web (Jest), funciones (`node:test`) y Android (JUnit + JaCoCo).
+- Las reglas de Firestore y las Cloud Functions se validan contra Firebase Emulator Suite antes de desplegarse.
+- Umbrales de cobertura de referencia: admin-web (branches 20, lines 30), user-web (branches 25, lines 40), driver-mobile (ratios mínimas definidas en Gradle).

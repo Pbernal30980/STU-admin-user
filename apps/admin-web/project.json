@@ -31,19 +31,7 @@
         "styles": [
           "apps/admin-web/src/styles.css"
         ],
-        "scripts": [],
-        "budgets": [
-          {
-            "type": "initial",
-            "maximumWarning": "1.2mb",
-            "maximumError": "1.4mb"
-          },
-          {
-            "type": "anyComponentStyle",
-            "maximumWarning": "4kb",
-            "maximumError": "8kb"
-          }
-        ]
+        "scripts": []
       },
       "configurations": {
         "production": {
@@ -62,7 +50,7 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "1.2mb",
+              "maximumWarning": "1mb",
               "maximumError": "1.4mb"
             },
             {
@@ -94,6 +82,7 @@
       "defaultConfiguration": "production"
     },
     "serve": {
+      "continuous": true,
       "executor": "@angular-devkit/build-angular:dev-server",
       "options": {
         "port": 4202

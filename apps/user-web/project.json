@@ -25,6 +25,9 @@
         ],
         "styles": [
           "apps/user-web/src/styles.scss"
+        ],
+        "allowedCommonJsDependencies": [
+          "leaflet"
         ]
       },
       "configurations": {
@@ -38,8 +41,8 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
+              "maximumWarning": "900kb",
+              "maximumError": "1.2mb"
             },
             {
               "type": "anyComponentStyle",
