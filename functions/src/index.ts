@@ -5,7 +5,7 @@ import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {EtaStop, GeoPoint, computeEta, etaChanged, readPath} from "./eta";
-import {firestoreRolFromRole, resolveRole, validateCreateAccount} from "./roles";
+import {firestoreRolFromRole, resolveRole, roleFromFirestoreRol, validateCreateAccount} from "./roles";
 
 // 1. Inicializar el Admin SDK
 admin.initializeApp();
@@ -433,8 +433,9 @@ export const manageUserAccount = onCall<ManageUserAccountRequest>(
     const deletionState = await firestore.runTransaction(async (transaction) => {
       await transaction.get(lockRef);
       const currentUser = await transaction.get(userRef);
+      // Rol puede estar guardado como "ADMIN" o "admin".
       const administrators = await transaction.get(
-        firestore.collection("Usuarios").where("Rol", "==", "ADMIN")
+        firestore.collection("Usuarios").where("Rol", "in", ["ADMIN", "admin", "Admin"])
       );
 
       if (!currentUser.exists) {
@@ -442,7 +443,7 @@ export const manageUserAccount = onCall<ManageUserAccountRequest>(
       }
 
       const currentRole = currentUser.data()?.Rol;
-      const isAdministrator = currentRole === "ADMIN";
+      const isAdministrator = roleFromFirestoreRol(currentRole) === "admin";
       if (isAdministrator && administrators.size <= 1) {
         throw new HttpsError(
           "failed-precondition",

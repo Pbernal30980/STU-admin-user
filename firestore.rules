@@ -14,18 +14,24 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.get('role', null) != null;
     }
 
+    // Rol guardado en Usuarios, normalizado a minúsculas: en la base existen valores como
+    // "admin", "ADMIN", "DRIVER" o "conductor".
+    function storedRole(uid) {
+      return exists(/databases/$(database)/documents/Usuarios/$(uid))
+        ? string(get(/databases/$(database)/documents/Usuarios/$(uid)).data.get('Rol', '')).lower()
+        : '';
+    }
+
     function isAdmin(uid) {
       return hasRoleClaim()
         ? request.auth.token.role == 'admin'
-        : exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
-          get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol == 'ADMIN';
+        : storedRole(uid) == 'admin';
     }
 
     function isDriver(uid) {
       return hasRoleClaim()
         ? request.auth.token.role == 'conductor'
-        : exists(/databases/$(database)/documents/Usuarios/$(uid)) &&
-          get(/databases/$(database)/documents/Usuarios/$(uid)).data.Rol in ['DRIVER', 'CONDUCTOR'];
+        : storedRole(uid) in ['driver', 'conductor'];
     }
 
     function hasNoStoredPasswords() {
@@ -46,7 +52,8 @@ service cloud.firestore {
       allow update: if isAuthenticated() &&
                     isAdmin(request.auth.uid) &&
                     hasNoStoredPasswords() &&
-                    (resource.data.Rol != 'ADMIN' || request.resource.data.Rol == 'ADMIN');
+                    (string(resource.data.get('Rol', '')).lower() != 'admin' ||
+                     string(request.resource.data.get('Rol', '')).lower() == 'admin');
       allow delete: if false;
     }
 
