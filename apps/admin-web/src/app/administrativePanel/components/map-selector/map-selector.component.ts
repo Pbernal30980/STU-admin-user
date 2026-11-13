@@ -1,5 +1,6 @@
-import { Component, ElementRef, OnDestroy, OnInit, effect, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import * as L from 'leaflet';
+import { MapRegionService } from '../../services/map-region.service';
 
 @Component({
   selector: 'app-map-selector',
@@ -12,7 +13,9 @@ export class MapSelectorComponent implements OnInit, OnDestroy {
   private map: L.Map | null = null;
   private marker: L.Marker | null = null;
 
-  center = signal<[number, number]>([4.0847, -76.1954]); // Coordenadas por defecto (Tuluá)
+  private readonly mapRegion = inject(MapRegionService);
+  // Centro dinámico: región del administrador (sin marcador de ubicación). Ver MapRegionService.
+  center = signal<[number, number]>(this.mapRegion.initialCenter());
   selectedPosition = signal<[number, number] | null>(null);
 
   selectedLat = input<number | null>(null);
@@ -87,6 +90,15 @@ export class MapSelectorComponent implements OnInit, OnDestroy {
         this.selectedPosition.set([position.lat, position.lng]);
         this.emitCoordinates(position.lat, position.lng);
       }
+    });
+
+    // Si todavía no hay una posición elegida, abrir el mapa en la región del administrador.
+    void this.mapRegion.resolveCenter().then((center) => {
+      if (!this.map || this.selectedPosition()) {
+        return;
+      }
+      this.map.setView(center, this.map.getZoom(), { animate: false });
+      this.marker?.setLatLng(center);
     });
   }
 

@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Stops } from '../interfaces/models.interface';
 import { GtuNeighborhoodsService } from './gtu-neighborhoods.service';
 import { GtuNotificationService } from './gtu-notification.service';
@@ -7,6 +7,13 @@ import { Firestore, collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot } 
 
 @Injectable({ providedIn: 'root' })
 export class GtuStopsService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   neighborhoodService = inject(GtuNeighborhoodsService);
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
@@ -72,7 +79,7 @@ export class GtuStopsService {
     };
 
     try {
-      await addDoc(this.stopsCollection, newStop);
+      await this.inFirebaseContext(() => addDoc(this.stopsCollection, newStop));
       console.info('[GtuStopsService] Parada creada exitosamente');
       this.notificationService.logChange('CREATE', `Se creó la parada "${stop.name}"`);
       
@@ -89,7 +96,7 @@ export class GtuStopsService {
 
     try {
       const stopDocRef = doc(this.firestore, `Paradas/${id.toString()}`);
-      await deleteDoc(stopDocRef);
+      await this.inFirebaseContext(() => deleteDoc(stopDocRef));
       console.info('[GtuStopsService] Parada eliminada exitosamente');
       this.notificationService.logChange('DELETE', `Se eliminó la parada "${stopName}"`);
     } catch (error) {
@@ -111,7 +118,7 @@ export class GtuStopsService {
 
     try {
       const stopDocRef = doc(this.firestore, `Paradas/${stop.id}`);
-      await updateDoc(stopDocRef, stopData);
+      await this.inFirebaseContext(() => updateDoc(stopDocRef, stopData));
       console.info('[GtuStopsService] Parada actualizada exitosamente');
       this.notificationService.logChange('EDIT', `Se actualizó la parada "${stop.name}"`);
       

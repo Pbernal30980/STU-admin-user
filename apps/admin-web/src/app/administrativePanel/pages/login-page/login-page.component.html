@@ -37,7 +37,7 @@
   <section class="flex w-full lg:w-1/2 items-center justify-center p-8 relative">
     <!-- Theme Toggle inside login for convenience -->
     <div class="absolute top-8 right-8">
-      <button onclick="document.documentElement.classList.toggle('dark'); localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light')" class="flex h-10 w-10 items-center justify-center rounded-full bg-stu-input text-stu-text transition hover:bg-stu-border focus:outline-none focus:ring-2 focus:ring-stu-accent">
+      <button type="button" (click)="toggleTheme()" [attr.aria-label]="isDarkTheme() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'" class="flex h-10 w-10 items-center justify-center rounded-full bg-stu-input text-stu-text transition hover:bg-stu-border focus:outline-none focus:ring-2 focus:ring-stu-accent">
         <i class="fa-solid fa-moon dark:hidden"></i>
         <i class="fa-solid fa-sun hidden dark:block"></i>
       </button>

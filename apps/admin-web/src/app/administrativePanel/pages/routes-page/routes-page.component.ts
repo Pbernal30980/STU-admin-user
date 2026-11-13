@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { MapRegionService } from '../../services/map-region.service';
 import { AfterViewInit, Component, computed, ElementRef, effect, inject, OnDestroy, signal, viewChild } from '@angular/core';
 import * as L from 'leaflet';
 import type { Form, RoutePathPoint, Routes, Stops } from '../../interfaces/models.interface';
@@ -47,7 +48,9 @@ export default class RoutesPageComponent implements AfterViewInit, OnDestroy {
   });
 
   private map: L.Map | null = null;
-  private readonly mapCenter: [number, number] = [4.0847, -76.1954];
+  private readonly mapRegion = inject(MapRegionService);
+  // Centro dinámico: región del administrador (sin marcador de ubicación). Ver MapRegionService.
+  private mapCenter: [number, number] = this.mapRegion.initialCenter();
   private readonly mapLayer = L.layerGroup();
 
   constructor() {
@@ -221,6 +224,13 @@ export default class RoutesPageComponent implements AfterViewInit, OnDestroy {
 
     this.mapLayer.addTo(this.map);
     this.renderRouteMap();
+
+    void this.mapRegion.resolveCenter().then((center) => {
+      this.mapCenter = center;
+      // Solo recentra si no hay una ruta dibujada.
+      this.map?.invalidateSize();
+      this.renderRouteMap();
+    });
   }
 
   private renderRouteMap(): void {
@@ -271,6 +281,7 @@ export default class RoutesPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.map.setView(this.mapCenter, 14);
+    // Sin animación: el centrado no depende de requestAnimationFrame (pestañas en segundo plano).
+    this.map.setView(this.mapCenter, 14, { animate: false });
   }
 }

@@ -1,10 +1,17 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Firestore, addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from '@angular/fire/firestore';
 import { Bus } from '../interfaces/models.interface';
 import { GtuNotificationService } from './gtu-notification.service';
 
 @Injectable({ providedIn: 'root' })
 export class GtuBusesService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
   private busesCollection = collection(this.firestore, 'Buses');
@@ -101,7 +108,7 @@ export class GtuBusesService {
     const now = new Date().toISOString();
 
     try {
-      await addDoc(this.busesCollection, {
+      await this.inFirebaseContext(() => addDoc(this.busesCollection, {
         plate: bus.plate,
         model: bus.model,
         capacity: bus.capacity,
@@ -111,7 +118,7 @@ export class GtuBusesService {
         year: new Date().getFullYear(),
         createdAt: now,
         updatedAt: now,
-      });
+      }));
       console.info('[GtuBusesService] Bus creado exitosamente');
       this.notificationService.logChange('CREATE', `Se creó el bus "${bus.plate}"`);
     } catch (error) {
@@ -128,13 +135,13 @@ export class GtuBusesService {
 
     try {
       const busDocRef = doc(this.firestore, `Buses/${bus.id}`);
-      await updateDoc(busDocRef, {
+      await this.inFirebaseContext(() => updateDoc(busDocRef, {
         plate: bus.plate,
         model: bus.model,
         capacity: bus.capacity,
         isActive: bus.isActive,
         updatedAt: new Date().toISOString(),
-      });
+      }));
       console.info('[GtuBusesService] Bus actualizado exitosamente');
       this.notificationService.logChange('EDIT', `Se actualizó el bus "${bus.plate}"`);
       this.busToEdit.set(null);
@@ -149,7 +156,7 @@ export class GtuBusesService {
 
     try {
       const busDocRef = doc(this.firestore, `Buses/${id.toString()}`);
-      await deleteDoc(busDocRef);
+      await this.inFirebaseContext(() => deleteDoc(busDocRef));
       console.info('[GtuBusesService] Bus eliminado exitosamente');
       this.notificationService.logChange('DELETE', `Se eliminó el bus "${busName}"`);
     } catch (error) {

@@ -1,7 +1,7 @@
-<div class="flex-1 px-2 lg:ml-6 lg:justify-end relative">
+<div class="relative w-full md:w-auto">
   <div class="transition-all duration-300 ease-in-out" [ngClass]="{
-         'w-52': !isExpanded,
-         'w-[24rem]': isExpanded
+         'w-full md:w-52': !isExpanded,
+         'w-full md:w-[24rem]': isExpanded
        }">
     <div class="relative">
       <div class="absolute inset-y-0 left-0 flex items-center pl-3">
@@ -12,7 +12,7 @@
         </svg>
       </div>
       <input id="search" name="search" type="search" [(ngModel)]="searchTerm" (focus)="expandSearchBar()"
-        placeholder="Search"
+        placeholder="Buscar" aria-label="Buscar rutas y paradas"
         class="block w-full rounded-full border border-emerald-500 bg-gray-100 py-1 pl-10 pr-3 text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-sm sm:leading-6" />
     </div>
   </div>

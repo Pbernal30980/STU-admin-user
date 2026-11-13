@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import RoutesPageComponent from './routes-page.component';
 import { GtuRoutesService } from '../../services/gtu-routes.service';
+import { MapRegionService } from '../../services/map-region.service';
 
 describe('RoutesPageComponent', () => {
   const stopsServiceMock = {
@@ -29,7 +30,16 @@ describe('RoutesPageComponent', () => {
     serviceMock.currentPathPreview.set([]);
 
     TestBed.configureTestingModule({
-      providers: [{ provide: GtuRoutesService, useValue: serviceMock }],
+      providers: [
+        { provide: GtuRoutesService, useValue: serviceMock },
+        {
+          provide: MapRegionService,
+          useValue: {
+            initialCenter: () => [3.9333, -76.4833],
+            resolveCenter: () => Promise.resolve([3.9333, -76.4833]),
+          },
+        },
+      ],
     });
   });
 

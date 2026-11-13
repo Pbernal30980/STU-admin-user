@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { User } from '../interfaces/models.interface';
 import { GtuNotificationService } from './gtu-notification.service';
 // Importamos onSnapshot en lugar de collectionData
@@ -11,6 +11,13 @@ import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class GtuUsersService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
   private auth = inject(Auth);
@@ -91,10 +98,10 @@ export class GtuUsersService {
 
     if (environment.serverAccountManagement) {
       // RF-ADM-04: la cuenta se crea en el servidor con Admin SDK y recibe el custom claim de rol.
-      const createUserAccount = httpsCallable<
+      const createUserAccount = this.inFirebaseContext(() => httpsCallable<
         { fullName: string; email: string; password: string; role: 'admin' | 'conductor' },
         { success: boolean; uid: string }
-      >(this.functions, 'createUserAccount');
+      >(this.functions, 'createUserAccount'));
 
       try {
         await createUserAccount({
@@ -128,7 +135,7 @@ export class GtuUsersService {
       const uid = userCredential.user.uid;
 
       try {
-        await setDoc(doc(this.firestore, 'Usuarios', uid), newUser);
+        await this.inFirebaseContext(() => setDoc(doc(this.firestore, 'Usuarios', uid), newUser));
       } catch (persistError) {
         await userCredential.user.delete();
         throw persistError;
@@ -157,10 +164,10 @@ export class GtuUsersService {
         throw new Error('No se encontró el usuario a eliminar en memoria.');
       }
 
-      const manageUserAccount = httpsCallable<
+      const manageUserAccount = this.inFirebaseContext(() => httpsCallable<
         { action: 'deleteUser'; userId: string },
         { success: boolean }
-      >(this.functions, 'manageUserAccount');
+      >(this.functions, 'manageUserAccount'));
       await manageUserAccount({ action: 'deleteUser', userId: id.toString() });
 
       console.info('[GtuUsersService] Usuario eliminado de Firebase');
@@ -176,10 +183,10 @@ export class GtuUsersService {
       throw new Error('La contraseña debe tener al menos 6 caracteres.');
     }
 
-    const changePassword = httpsCallable<
+    const changePassword = this.inFirebaseContext(() => httpsCallable<
       { action: 'changeDriverPassword'; userId: string; newPassword: string },
       { success: boolean }
-    >(this.functions, 'manageUserAccount');
+    >(this.functions, 'manageUserAccount'));
 
     await changePassword({ action: 'changeDriverPassword', userId, newPassword });
     await this.notificationService.logChange('EDIT', 'Se actualizó la contraseña de un conductor');

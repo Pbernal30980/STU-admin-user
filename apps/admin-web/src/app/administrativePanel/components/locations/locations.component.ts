@@ -3,6 +3,7 @@ import * as L from 'leaflet';
 import { locationsInfo } from './locations-info';
 import { Location } from '../../interfaces/models.interface';
 import { GtuNeighborhoodsService } from '../../services/gtu-neighborhoods.service';
+import { MapRegionService } from '../../services/map-region.service';
 
 @Component({
   selector: 'app-locations',
@@ -18,7 +19,9 @@ export class LocationsComponent implements OnInit, OnDestroy {
   private markers: L.Marker[] = [];
   
   locations = signal<Location[]>(locationsInfo);
-  center = signal<[number, number]>([4.0847, -76.1954]); // Tuluá
+  private readonly mapRegion = inject(MapRegionService);
+  // Centro dinámico: región del administrador (sin marcador de ubicación). Ver MapRegionService.
+  center = signal<[number, number]>(this.mapRegion.initialCenter());
 
   constructor() {
     // Sincronizar el mapa cuando cambie el barrio seleccionado
@@ -60,6 +63,15 @@ export class LocationsComponent implements OnInit, OnDestroy {
     }).addTo(this.map);
 
     this.renderMarkers();
+
+    // Abrir en la región del administrador, salvo que ya haya un barrio seleccionado.
+    void this.mapRegion.resolveCenter().then((center) => {
+      if (!this.map || this.neighborhoodItem.neighborhoodSelected()) {
+        return;
+      }
+      this.center.set(center);
+      this.map.setView(center, this.map.getZoom(), { animate: false });
+    });
   }
 
   private renderMarkers() {

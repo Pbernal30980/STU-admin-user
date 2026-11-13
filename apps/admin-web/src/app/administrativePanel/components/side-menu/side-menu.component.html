@@ -1,8 +1,22 @@
-<div
+@if (layout.menuOpen()) {
+  <div class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden" (click)="layout.closeMenu()" aria-hidden="true"></div>
+}
+
+<aside
   id="menu"
-  class="z-20 text-stu-text fixed left-0 top-0 h-screen overflow-hidden w-[220px] bg-white dark:bg-stu-panel border-r border-stu-border shadow-sm transition-colors duration-300">
-  <div class="flex h-full flex-col px-4 py-5 min-h-0 overflow-y-auto">
+  aria-label="Menú principal"
+  class="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] transform overflow-hidden border-r border-stu-border bg-white text-stu-text shadow-sm transition-transform duration-300 dark:bg-stu-panel lg:w-[220px] lg:translate-x-0"
+  [class.-translate-x-full]="!layout.menuOpen()"
+  [class.shadow-2xl]="layout.menuOpen()">
+  <div class="flex h-full min-h-0 flex-col overflow-y-auto px-4 py-5">
+    <button
+      type="button"
+      (click)="layout.closeMenu()"
+      class="mb-3 flex h-9 w-9 items-center justify-center self-end rounded-full bg-stu-input text-stu-text hover:bg-stu-border focus:outline-none focus:ring-2 focus:ring-stu-accent lg:hidden"
+      aria-label="Cerrar menú">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
     <app-side-menu-header />
     <app-side-menu-options />
   </div>
-</div>
+</aside>

@@ -1,0 +1,71 @@
+<div class="space-y-4">
+  <section class="dashboard-card p-4 md:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-stu-text">Flota en vivo</h2>
+        <p class="text-xs font-semibold uppercase tracking-[0.24em] text-stu-text/50">Vehículos en operación</p>
+        <p class="mt-1 text-2xl font-bold text-stu-text">
+          {{ rows().length }}
+          <span class="text-sm font-medium text-stu-text/60">· {{ freshCount() }} transmitiendo</span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-stu-text/70">
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-green-600"></span>Transmitiendo</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>Sin reportar &gt; 1 min</span>
+        @if (rows().length) {
+          <button type="button" class="rounded-full border border-stu-border px-3 py-1.5 text-stu-text hover:bg-stu-input" (click)="showAll()">
+            Ver toda la flota
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="grid gap-4 lg:grid-cols-[1fr_20rem]">
+    <div class="dashboard-card relative isolate z-0 overflow-hidden p-0">
+      <div #mapContainer class="h-[60vh] min-h-[22rem] w-full" aria-label="Mapa de la flota en tiempo real"></div>
+
+      @if (!loaded()) {
+        <div class="absolute inset-0 grid place-items-center bg-stu-panel/70 text-sm font-semibold text-stu-text/70">
+          Cargando la flota...
+        </div>
+      }
+    </div>
+
+    <aside class="dashboard-card max-h-[60vh] overflow-y-auto p-3">
+      @if (error(); as message) {
+        <p class="rounded-xl bg-red-500/10 p-3 text-sm font-semibold text-red-600">{{ message }}</p>
+      } @else if (loaded() && !rows().length) {
+        <div class="p-3 text-sm text-stu-text/70">
+          <p class="font-semibold text-stu-text">No hay vehículos en operación.</p>
+          <p class="mt-1">Los buses aparecen aquí cuando el conductor inicia el recorrido en la aplicación móvil.</p>
+        </div>
+      } @else {
+        <ul class="space-y-2">
+          @for (row of rows(); track row.busId) {
+            <li>
+              <button
+                type="button"
+                class="w-full rounded-2xl border p-3 text-left transition hover:bg-stu-input"
+                [class.border-stu-accent]="selectedBusId() === row.busId"
+                [class.border-stu-border]="selectedBusId() !== row.busId"
+                (click)="focusBus(row)">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-stu-text">Bus {{ row.plate }}</span>
+                  <span
+                    class="h-2.5 w-2.5 flex-none rounded-full"
+                    [class.bg-green-600]="row.freshness === 'fresh'"
+                    [class.bg-amber-500]="row.freshness === 'stale'"
+                    [attr.aria-label]="row.freshness === 'fresh' ? 'Transmitiendo' : 'Sin reportar hace más de un minuto'"></span>
+                </div>
+                <p class="mt-0.5 truncate text-sm text-stu-text/80">{{ row.routeName }}</p>
+                <p class="truncate text-xs text-stu-text/60">{{ row.driverName }}</p>
+                <p class="mt-1 text-xs text-stu-text/60">{{ row.speedKmh }} km/h · {{ row.ago }}</p>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+  </section>
+</div>

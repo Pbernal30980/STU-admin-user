@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Firestore, collection, addDoc, query, orderBy, limit, onSnapshot, doc, deleteDoc } from '@angular/fire/firestore';
 
 export interface GtuNotification {
@@ -11,6 +11,13 @@ export interface GtuNotification {
 
 @Injectable({ providedIn: 'root' })
 export class GtuNotificationService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   private firestore = inject(Firestore);
   private notificationsCollection = collection(this.firestore, 'Notificaciones');
 
@@ -42,12 +49,12 @@ export class GtuNotificationService {
   async logChange(type: 'CREATE' | 'EDIT' | 'DELETE' | 'ASSIGN', message: string) {
     const userName = localStorage.getItem('userName') || 'Admin';
     try {
-      await addDoc(this.notificationsCollection, {
+      await this.inFirebaseContext(() => addDoc(this.notificationsCollection, {
         type,
         message,
         timestamp: new Date(),
         user: userName
-      });
+      }));
       console.info(`[GtuNotificationService] Cambió registrado: [${type}] ${message}`);
     } catch (error) {
       console.error('[GtuNotificationService] Error al guardar notificación en Firestore:', error);
@@ -57,7 +64,7 @@ export class GtuNotificationService {
   async deleteNotification(id: string) {
     try {
       const docRef = doc(this.firestore, `Notificaciones/${id}`);
-      await deleteDoc(docRef);
+      await this.inFirebaseContext(() => deleteDoc(docRef));
       console.info(`[GtuNotificationService] Notificación eliminada: ${id}`);
     } catch (error) {
       console.error('[GtuNotificationService] Error al eliminar notificación:', error);
@@ -70,7 +77,7 @@ export class GtuNotificationService {
       const promises = currentNotifications.map(n => {
         if (n.id) {
           const docRef = doc(this.firestore, `Notificaciones/${n.id}`);
-          return deleteDoc(docRef);
+          return this.inFirebaseContext(() => deleteDoc(docRef));
         }
         return Promise.resolve();
       });

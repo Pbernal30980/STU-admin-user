@@ -1,11 +1,11 @@
-<div class="hidden lg:flex lg:items-center lg:ml-4 relative">
+<div class="relative flex items-center lg:ml-1">
   <!-- Profile Trigger -->
   <div class="relative flex items-center cursor-pointer select-none" (click)="toggleDropdown()">
     <button type="button"
             class="relative flex h-10 w-10 items-center justify-center rounded-full bg-stu-input ring-2 ring-stu-border hover:ring-stu-accent text-slate-600 dark:text-stu-text transition-all duration-300">
       <i class="fa-solid fa-user text-sm"></i>
     </button>
-    <button type="button" class="ml-2 text-emerald-500 transition-transform duration-300" [class.rotate-180]="isOpen()">
+    <button type="button" class="ml-2 hidden text-emerald-500 transition-transform duration-300 sm:inline-flex" [class.rotate-180]="isOpen()" aria-label="Abrir menú de perfil">
       <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
       </svg>

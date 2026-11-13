@@ -1,4 +1,4 @@
-<div class="hidden lg:flex lg:items-center relative">
+<div class="relative flex items-center">
   <!-- Notification Bell Button -->
   <button
     type="button"
@@ -18,7 +18,7 @@
 
   <!-- Glassmorphic Notifications Dropdown -->
   @if (isOpen()) {
-    <div class="absolute right-0 top-12 w-80 sm:w-96 rounded-3xl bg-white/90 dark:bg-stu-panel/95 backdrop-blur-xl border border-stu-border/80 shadow-2xl p-4 animate-in fade-in slide-in-from-top-3 duration-250 z-50">
+    <div class="fixed inset-x-3 top-20 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96 rounded-3xl bg-white/90 dark:bg-stu-panel/95 backdrop-blur-xl border border-stu-border/80 shadow-2xl p-4 animate-in fade-in slide-in-from-top-3 duration-250 z-50">
       
       <!-- Header -->
       <div class="flex items-center justify-between pb-3 border-b border-stu-border">

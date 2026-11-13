@@ -1,11 +1,10 @@
-<div class="bg-stu-bg min-h-screen w-screen antialiased text-stu-text selection:bg-stu-accent/30 selection:text-stu-text">
-  <div class="relative flex min-h-screen w-screen">
-    <app-side-menu />
+<div class="bg-stu-bg min-h-screen w-full antialiased text-stu-text selection:bg-stu-accent/30 selection:text-stu-text">
+  <app-side-menu />
 
-    <div class="flex min-h-screen flex-1 flex-col" style="margin-left: 220px;">
-      <div class="overflow-y-auto px-6 pb-10 pt-36 text-stu-text">
-        <router-outlet />
-      </div>
-    </div>
+  <!-- En pantallas grandes el menú es fijo (220px); en pequeñas se abre como panel deslizable. -->
+  <div class="flex min-h-screen min-w-0 flex-col lg:ml-[220px]">
+    <main class="min-w-0 px-3 pb-10 pt-2 text-stu-text sm:px-6 sm:pt-3">
+      <router-outlet />
+    </main>
   </div>
 </div>

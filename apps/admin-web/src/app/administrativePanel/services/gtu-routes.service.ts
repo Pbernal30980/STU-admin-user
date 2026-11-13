@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Routes, Neighborhood, Stops, RoutePathMeta, RoutePathPoint, RouteState } from '../interfaces/models.interface';
 import { GtuNeighborhoodsService } from './gtu-neighborhoods.service';
 import { GtuStopsService } from './gtu-stops.service';
@@ -12,6 +12,13 @@ import { Firestore, collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot } 
  */
 @Injectable({ providedIn: 'root' })
 export class GtuRoutesService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   neighborhoodsService = inject(GtuNeighborhoodsService);
   stopsService = inject(GtuStopsService);
   private firestore = inject(Firestore);
@@ -279,7 +286,7 @@ export class GtuRoutesService {
     };
 
     try {
-      await addDoc(this.routesCollection, newRoute);
+      await this.inFirebaseContext(() => addDoc(this.routesCollection, newRoute));
       console.info('[GtuRoutesService] Ruta creada exitosamente');
       this.notificationService.logChange('CREATE', `Se creó la ruta "${route.name}"`);
 
@@ -296,7 +303,7 @@ export class GtuRoutesService {
 
     try {
       const routeDocRef = doc(this.firestore, `Rutas/${id.toString()}`);
-      await deleteDoc(routeDocRef);
+      await this.inFirebaseContext(() => deleteDoc(routeDocRef));
       console.info('[GtuRoutesService] Ruta eliminada exitosamente');
       this.notificationService.logChange('DELETE', `Se eliminó la ruta "${routeName}"`);
     } catch (error) {
@@ -356,7 +363,7 @@ export class GtuRoutesService {
 
     try {
       const routeDocRef = doc(this.firestore, `Rutas/${route.id}`);
-      await updateDoc(routeDocRef, routeData);
+      await this.inFirebaseContext(() => updateDoc(routeDocRef, routeData));
       console.info('[GtuRoutesService] Ruta actualizada exitosamente');
       this.notificationService.logChange('EDIT', `Se actualizó la ruta "${route.name}"`);
 

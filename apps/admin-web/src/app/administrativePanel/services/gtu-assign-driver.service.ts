@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { AssignDriver } from '../interfaces/models.interface';
 import { GtuNotificationService } from './gtu-notification.service';
 import { GtuRoutesService } from './gtu-routes.service';
@@ -7,6 +7,13 @@ import { Firestore, collection, doc, onSnapshot, writeBatch } from '@angular/fir
 
 @Injectable({ providedIn: 'root' })
 export class GtuAssignDriverService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
   private routesService = inject(GtuRoutesService);
@@ -56,7 +63,7 @@ export class GtuAssignDriverService {
 
       const assignmentDocRef = doc(this.firestore, `Asignaciones/${driverId}`);
       const busDocRef = doc(this.firestore, `Buses/${busId}`);
-      const batch = writeBatch(this.firestore);
+      const batch = this.inFirebaseContext(() => writeBatch(this.firestore));
 
       batch.set(assignmentDocRef, {
         idConductor: driverId,
@@ -109,7 +116,7 @@ export class GtuAssignDriverService {
     }
 
     try {
-      const batch = writeBatch(this.firestore);
+      const batch = this.inFirebaseContext(() => writeBatch(this.firestore));
       const docRef = doc(this.firestore, `Asignaciones/${id}`);
       batch.delete(docRef);
 

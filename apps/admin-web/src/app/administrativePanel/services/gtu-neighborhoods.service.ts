@@ -1,4 +1,4 @@
-import { Injectable, signal, inject } from '@angular/core';
+import { Injectable, signal, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Neighborhood } from '../interfaces/models.interface';
 import { locationsInfo } from '../components/locations/locations-info';
 import { GtuNotificationService } from './gtu-notification.service';
@@ -7,6 +7,13 @@ import { Firestore, collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot } 
 
 @Injectable({ providedIn: 'root' })
 export class GtuNeighborhoodsService {
+  private readonly injector = inject(EnvironmentInjector);
+
+  /** Ejecuta una llamada de AngularFire dentro del contexto de inyección (evita advertencias de zona). */
+  private inFirebaseContext<T>(call: () => T): T {
+    return runInInjectionContext(this.injector, call);
+  }
+
   private firestore = inject(Firestore);
   private notificationService = inject(GtuNotificationService);
   
@@ -43,9 +50,9 @@ export class GtuNeighborhoodsService {
   // CRUD operations for barrios
   async createNeighborhood(neighborhood: Omit<Neighborhood, 'id'>): Promise<void> {
     try {
-      await addDoc(this.neighborhoodsCollection, {
+      await this.inFirebaseContext(() => addDoc(this.neighborhoodsCollection, {
         Nombre: neighborhood.name
-      });
+      }));
       console.info('[GtuNeighborhoodsService] Barrio creado exitosamente');
       this.notificationService.logChange('CREATE', `Se creó el barrio "${neighborhood.name}"`);
     } catch (error) {
@@ -60,9 +67,9 @@ export class GtuNeighborhoodsService {
     }
     try {
       const neighborhoodDocRef = doc(this.firestore, `Barrios/${neighborhood.id}`);
-      await updateDoc(neighborhoodDocRef, {
+      await this.inFirebaseContext(() => updateDoc(neighborhoodDocRef, {
         Nombre: neighborhood.name
-      });
+      }));
       console.info('[GtuNeighborhoodsService] Barrio actualizado exitosamente');
       this.notificationService.logChange('EDIT', `Se actualizó el barrio "${neighborhood.name}"`);
     } catch (error) {
@@ -77,7 +84,7 @@ export class GtuNeighborhoodsService {
 
     try {
       const neighborhoodDocRef = doc(this.firestore, `Barrios/${id}`);
-      await deleteDoc(neighborhoodDocRef);
+      await this.inFirebaseContext(() => deleteDoc(neighborhoodDocRef));
       console.info('[GtuNeighborhoodsService] Barrio eliminado exitosamente');
       this.notificationService.logChange('DELETE', `Se eliminó el barrio "${neighborhoodName}"`);
     } catch (error) {

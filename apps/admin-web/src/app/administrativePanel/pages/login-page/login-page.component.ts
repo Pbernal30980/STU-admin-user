@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router'; // <-- Importamos el Router
 import { GtuAuthService } from '../../services/gtu-auth.service';
+import { ThemeService } from '../../../theme.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LoginForm } from '../../interfaces/models.interface';
@@ -16,6 +17,16 @@ import { environment } from '../../../../environments/environment';
   imports: [CommonModule, FormsModule, LoadingModalComponent, ResponseBackendModalComponent, InfoModalComponent],
 })
 export default class LoginPageComponent {
+  private readonly themeService = inject(ThemeService);
+
+  protected toggleTheme(): void {
+    this.themeService.toggle();
+  }
+
+  protected isDarkTheme(): boolean {
+    return this.themeService.isDark();
+  }
+
   protected readonly landingPageUrl = environment.production
     ? '/'
     : environment.appEnv === 'staging'

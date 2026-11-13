@@ -1,6 +1,6 @@
-<div class="isolate modal-surface px-6 mt-5 mb-5 py-10 sm:py-5 lg:px-8">
-  <div class="flex justify-between items-center mb-6 border-b border-stu-border pb-2">
-    <h2 class="text-2xl font-bold text-stu-accent font-poppins">{{titlePage()}}
+<div class="isolate modal-surface px-4 mt-5 mb-5 py-6 sm:px-6 sm:py-5 lg:px-8">
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-6 border-b border-stu-border pb-2">
+    <h2 class="text-xl sm:text-2xl font-bold text-stu-accent font-poppins">{{titlePage()}}
     </h2>
     <button (click)="goToForm()"
       class="primary-button !w-auto !py-2 !px-4">
@@ -14,17 +14,17 @@
 
     @for (item of filteredList(); track item) {
 
-    <div class="flex items-center justify-between rounded-2xl border p-3 transition"
+    <div class="flex items-center justify-between gap-3 rounded-2xl border p-3 transition"
       [ngClass]="isSelectedItem(item)
         ? 'border-stu-accent bg-stu-accent/10 shadow-[0_0_0_1px_rgba(15,165,55,0.2)]'
         : 'border-stu-border bg-stu-input/50 hover:bg-stu-input'"
       (click)="selectItem(item)">
-      <div class="flex items-center space-x-2">
+      <div class="flex min-w-0 items-center space-x-2">
 
-        <span class="text-stu-text font-medium">{{itemLabel(item)}}</span>
+        <span class="truncate text-stu-text font-medium">{{itemLabel(item)}}</span>
       </div>
 
-      <div class="flex space-x-2">
+      <div class="flex shrink-0 space-x-2">
 
         <button (click)="showInfoModal.set(true); itemChosen.set(item)" class="cursor-pointer">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
