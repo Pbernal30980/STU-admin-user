@@ -1,70 +1,159 @@
-<div class="landing-shell">
-  <header class="landing-header">
-    <div class="brand">
-      <div class="brand-mark">STU</div>
-      <div class="brand-text">
-        <h1>Sistema de Transporte Urbano</h1>
-        <p class="tagline">Plataforma integral de movilidad</p>
-      </div>
-    </div>
+<div class="landing">
+  <div class="glow" aria-hidden="true"></div>
 
-    <button
-      type="button"
-      class="theme-toggle"
-      (click)="toggleTheme()"
-      [attr.aria-label]="isDarkTheme() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-      @if (!isDarkTheme()) {
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-sun">
-          <path d="M12 2a1 1 0 0 1 1 1v1.1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 16.9a1 1 0 0 1 1 1V21a1 1 0 1 1-2 0v-1.1a1 1 0 0 1 1-1ZM4.9 11a1 1 0 0 1 0 2H3a1 1 0 1 1 0-2h1.9ZM21 11a1 1 0 1 1 0 2h-1.9a1 1 0 1 1 0-2H21ZM5.8 5.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm10.8 10.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm0-9.6a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 0 1-1.4 0ZM5.8 18.2a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 1 1-1.4 0ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="STU, inicio">
+      <span class="brand-mark">STU</span>
+      <span class="brand-text">
+        <strong><span class="brand-long">Sistema de </span>Transporte Urbano</strong>
+        <small>Rutas en tiempo real</small>
+      </span>
+    </a>
+
+    <div class="topbar-actions">
+      <a class="admin-link" [href]="adminWebUrl">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
         </svg>
-      } @else {
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-moon">
-          <path d="M21 14.2A8.4 8.4 0 0 1 9.8 3a1 1 0 0 0-1.3 1.3A6.4 6.4 0 1 0 19.7 15a1 1 0 0 0 1.3-1.3Z"/>
-        </svg>
-      }
-    </button>
+        <span>Administradores</span>
+      </a>
+
+      <button
+        type="button"
+        class="theme-toggle"
+        (click)="toggleTheme()"
+        [attr.aria-label]="isDarkTheme() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        @if (!isDarkTheme()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-fill">
+            <path d="M12 2a1 1 0 0 1 1 1v1.1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm0 16.9a1 1 0 0 1 1 1V21a1 1 0 1 1-2 0v-1.1a1 1 0 0 1 1-1ZM4.9 11a1 1 0 0 1 0 2H3a1 1 0 1 1 0-2h1.9ZM21 11a1 1 0 1 1 0 2h-1.9a1 1 0 1 1 0-2H21ZM5.8 5.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm10.8 10.8a1 1 0 0 1 1.4 0l.8.8a1 1 0 1 1-1.4 1.4l-.8-.8a1 1 0 0 1 0-1.4Zm0-9.6a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 0 1-1.4 0ZM5.8 18.2a1 1 0 0 1 0-1.4l.8-.8a1 1 0 1 1 1.4 1.4l-.8.8a1 1 0 1 1-1.4 0ZM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-fill">
+            <path d="M21 14.2A8.4 8.4 0 0 1 9.8 3a1 1 0 0 0-1.3 1.3A6.4 6.4 0 1 0 19.7 15a1 1 0 0 0 1.3-1.3Z" />
+          </svg>
+        }
+      </button>
+    </div>
   </header>
 
-  <main class="landing-main">
-    <section class="access-cards" aria-label="Opciones de acceso">
-      <article class="access-card access-card--user" (click)="navigateToUserWeb()" tabindex="0" (keydown.enter)="navigateToUserWeb()" (keydown.space)="navigateToUserWeb(); $event.preventDefault()" role="button" aria-label="Acceso de usuario: Consultar rutas y horarios">
-        <div class="access-card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </div>
-        <div class="access-card__content">
-          <h2 class="access-card__title">Acceso Usuario</h2>
-          <p class="access-card__description">Consultar rutas y horarios</p>
-        </div>
-        <span class="access-card__arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </span>
-      </article>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="live-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          Buses en tiempo real
+        </p>
 
-      <article class="access-card access-card--admin" (click)="navigateToAdminWeb()" tabindex="0" (keydown.enter)="navigateToAdminWeb()" (keydown.space)="navigateToAdminWeb(); $event.preventDefault()" role="button" aria-label="Acceso administrativo: Gestionar la plataforma">
-        <div class="access-card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <h1 id="hero-title">
+          Mira dónde viene <span class="accent">tu bus</span>, ahora mismo
+        </h1>
+
+        <p class="hero-lead">
+          Consulta las rutas de tu municipio en el mapa y conoce cuánto falta para que el bus
+          llegue a tu parada.
+        </p>
+
+        <a class="cta" [href]="userWebUrl">
+          <span class="cta-text">Ver rutas y buses</span>
+          <span class="cta-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </span>
+        </a>
+
+        <p class="hero-perks">Sin registrarte · Gratis · Desde tu celular</p>
+      </div>
+
+      <!-- Ilustración: vista previa del mapa de pasajeros con un bus recorriendo la ruta. -->
+      <a class="preview" [href]="userWebUrl" aria-label="Abrir el mapa de rutas en tiempo real">
+        <div class="preview-frame">
+          <svg #previewMap class="preview-map" viewBox="0 0 320 440" aria-hidden="true">
+            <g class="streets">
+              <path d="M-10 70 L330 40" />
+              <path d="M-10 150 L330 128" />
+              <path d="M-10 236 L330 214" />
+              <path d="M-10 310 L330 290" />
+              <path d="M-10 392 L330 380" />
+              <path d="M60 -10 L88 450" />
+              <path d="M168 -10 L184 450" />
+              <path d="M262 -10 L270 450" />
+            </g>
+
+            <!-- Ruta -->
+            <path id="preview-route" class="route-glow" d="M34 300 C 70 250, 64 200, 110 178 S 190 150, 210 110 S 250 50, 292 44" />
+            <path class="route-line" d="M34 300 C 70 250, 64 200, 110 178 S 190 150, 210 110 S 250 50, 292 44" />
+
+            <!-- Paradas -->
+            <g class="stops">
+              <circle cx="34" cy="300" r="6" />
+              <circle cx="110" cy="178" r="6" />
+              <circle cx="210" cy="110" r="6" />
+              <circle cx="292" cy="44" r="6" />
+            </g>
+
+            <!-- Bus en movimiento -->
+            <g class="bus">
+              <circle class="bus-pulse" r="16" />
+              <circle class="bus-body" r="10" />
+              <animateMotion dur="9s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
+                <mpath href="#preview-route" />
+              </animateMotion>
+            </g>
+
+            <!-- Pasajero -->
+            <circle r="12" cx="150" cy="232" class="you-halo" />
+            <circle r="5.5" cx="150" cy="232" class="you-dot" />
           </svg>
+
+          <div class="preview-sheet">
+            <span class="preview-handle" aria-hidden="true"></span>
+            <p class="preview-route-name">Ruta X</p>
+            <div class="preview-stats">
+              <div>
+                <span>Próxima estación</span>
+                <strong>Parque principal</strong>
+              </div>
+              <div>
+                <span>Tiempo de llegada</span>
+                <strong>4 min</strong>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="access-card__content">
-          <h2 class="access-card__title">Acceso Administrador</h2>
-          <p class="access-card__description">Gestionar la plataforma</p>
-        </div>
-        <span class="access-card__arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
+        <p class="preview-caption">Ejemplo ilustrativo</p>
+      </a>
+    </section>
+
+    <section class="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">Así de fácil</h2>
+      <ol class="steps-list">
+        <li class="step">
+          <span class="step-number" aria-hidden="true">1</span>
+          <h3>Abre el mapa</h3>
+          <p>Toca “Ver rutas y buses”. No necesitas cuenta ni instalar nada.</p>
+        </li>
+        <li class="step">
+          <span class="step-number" aria-hidden="true">2</span>
+          <h3>Elige tu ruta</h3>
+          <p>Búscala por su nombre o por una parada y verás su recorrido.</p>
+        </li>
+        <li class="step">
+          <span class="step-number" aria-hidden="true">3</span>
+          <h3>Sigue tu bus</h3>
+          <p>Mira por dónde va, su próxima estación y cuánto falta para que llegue.</p>
+        </li>
+      </ol>
+
+      <a class="cta" [href]="userWebUrl">
+        <span class="cta-text">Empezar ahora</span>
+        <span class="cta-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
         </span>
-      </article>
+      </a>
     </section>
   </main>
 
-  <footer class="landing-footer">
-    <p>&copy; {{ currentYear }} STU - Sistema de Transporte Urbano</p>
+  <footer class="footer">
+    <p>&copy; {{ currentYear }} STU · Sistema de Transporte Urbano</p>
+    <a [href]="adminWebUrl">Acceso para administradores</a>
   </footer>
 </div>

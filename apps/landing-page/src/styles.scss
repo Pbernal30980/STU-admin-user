@@ -26,9 +26,7 @@ body {
 body {
 	margin: 0;
 	font-family: 'Poppins', sans-serif;
-	background:
-		radial-gradient(circle at top, rgb(255 255 255 / 0.85) 0, transparent 40%),
-		linear-gradient(180deg, rgb(var(--color-stu-bg)) 0%, rgb(var(--color-stu-bg)) 100%);
+	background: rgb(var(--color-stu-bg));
 	color: rgb(var(--color-stu-text));
 	transition: background-color 220ms ease, color 220ms ease;
 }

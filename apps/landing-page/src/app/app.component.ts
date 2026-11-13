@@ -1,46 +1,35 @@
-﻿import { Component, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { environment } from '../environments/environment';
+import { ThemeService } from './theme.service';
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
 })
-export class AppComponent {
-  protected readonly theme = signal<'light' | 'dark'>('light');
+export class AppComponent implements AfterViewInit {
+  private readonly themeService = inject(ThemeService);
+  private readonly previewMap = viewChild<ElementRef<SVGSVGElement>>('previewMap');
+
   protected readonly currentYear = new Date().getFullYear();
+  /** Enlaces reales (no botones): se pueden abrir en otra pestaña y los lectores de pantalla los anuncian como tales. */
+  protected readonly userWebUrl = environment.urls.userWeb;
+  protected readonly adminWebUrl = environment.urls.adminWeb;
 
-  constructor() {
-    this.hydrateTheme();
-  }
-
-  protected navigateToUserWeb(): void {
-    window.location.href = environment.urls.userWeb;
-  }
-
-  protected navigateToAdminWeb(): void {
-    window.location.href = environment.urls.adminWeb;
+  ngAfterViewInit(): void {
+    // La animación del bus usa SMIL, que no respeta "reducir movimiento" por sí sola.
+    const reduceMotion =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      this.previewMap()?.nativeElement.pauseAnimations?.();
+    }
   }
 
   protected toggleTheme(): void {
-    const nextTheme = this.theme() === 'dark' ? 'light' : 'dark';
-    this.applyTheme(nextTheme);
-  }
-
-  private hydrateTheme(): void {
-    const storedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-    const initialTheme = storedTheme === 'dark' || (!storedTheme && prefersDark) ? 'dark' : 'light';
-    this.applyTheme(initialTheme);
-  }
-
-  private applyTheme(theme: 'light' | 'dark'): void {
-    this.theme.set(theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('theme', theme);
+    this.themeService.toggle();
   }
 
   protected isDarkTheme(): boolean {
-    return this.theme() === 'dark';
+    return this.themeService.isDark();
   }
 }

@@ -1,5 +1,6 @@
 ﻿import { TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
+import { environment } from '../environments/environment';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -8,46 +9,45 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
+  const render = () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
   it('should create the app', () => {
     const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should have currentYear set to current year', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.currentYear).toBe(new Date().getFullYear());
+  it('muestra el año actual en el pie', () => {
+    expect(render().querySelector('.footer')?.textContent).toContain(String(new Date().getFullYear()));
   });
 
-  it('should render two access cards', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    const cards = compiled.querySelectorAll('.access-card');
-    expect(cards.length).toBe(2);
+  it('el botón principal lleva a la web de pasajeros', () => {
+    const cta = render().querySelector<HTMLAnchorElement>('.hero .cta');
+    expect(cta?.textContent).toContain('Ver rutas y buses');
+    expect(cta?.getAttribute('href')).toBe(environment.urls.userWeb);
   });
 
-  it('should render user access card with correct title', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    const userCard = compiled.querySelector('.access-card--user');
-    expect(userCard?.querySelector('.access-card__title')?.textContent?.trim()).toBe('Acceso Usuario');
+  it('todos los accesos a pasajeros apuntan a la misma web', () => {
+    const links = Array.from(render().querySelectorAll<HTMLAnchorElement>('a.cta, a.preview'));
+    expect(links.length).toBe(3);
+    links.forEach((link) => expect(link.getAttribute('href')).toBe(environment.urls.userWeb));
   });
 
-  it('should render admin access card with correct title', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    const adminCard = compiled.querySelector('.access-card--admin');
-    expect(adminCard?.querySelector('.access-card__title')?.textContent?.trim()).toBe('Acceso Administrador');
+  it('mantiene un acceso discreto para administradores', () => {
+    const adminLinks = Array.from(render().querySelectorAll<HTMLAnchorElement>('a')).filter(
+      (link) => link.getAttribute('href') === environment.urls.adminWeb,
+    );
+    expect(adminLinks.length).toBe(2);
+  });
+
+  it('explica el uso en tres pasos', () => {
+    expect(render().querySelectorAll('.steps-list .step').length).toBe(3);
   });
 
   it('should have theme toggle button', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.theme-toggle')).toBeTruthy();
+    expect(render().querySelector('.theme-toggle')).toBeTruthy();
   });
 });
