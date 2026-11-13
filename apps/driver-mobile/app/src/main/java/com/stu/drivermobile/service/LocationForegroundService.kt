@@ -9,7 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.location.Location
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
@@ -29,9 +33,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -42,6 +51,8 @@ import javax.inject.Inject
  * - Muestreo: 5 s en movimiento y 30 s detenido (ver [SamplingPolicy]).
  * - NMEA 0183: en builds de depuración se registran las tramas crudas en un log local
  *   como prueba de concepto (ver [NmeaListener]); no modifican la ubicación enviada.
+ * - Entrega: se vigila que el servidor confirme las escrituras; si la conexión se atasca o
+ *   cambia la red se fuerza la reconexión y se avisa al conductor (ver [DeliveryWatchdog]).
  */
 @AndroidEntryPoint
 class LocationForegroundService : Service() {
@@ -57,6 +68,7 @@ class LocationForegroundService : Service() {
 
         private const val LOCATION_INTERVAL_MS = 5_000L
         private const val SOURCE_FUSED = "fused"
+        private const val WATCHDOG_TICK_MS = 15_000L
     }
 
     @Inject
@@ -86,6 +98,42 @@ class LocationForegroundService : Service() {
 
     private var lastSentLocation: Location? = null
 
+    private val deliveryWatchdog = DeliveryWatchdog()
+    private var watchdogJob: Job? = null
+    private lateinit var connectivityManager: ConnectivityManager
+    private var networkCallbackRegistered = false
+    private var defaultNetwork: Network? = null
+    private var networkAvailable = true
+    /** Para no repintar la notificación si el estado no cambió. */
+    private var shownStalledSinceMs: Long? = null
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        // Se registra con un Handler del hilo principal: estos métodos corren ahí.
+        override fun onAvailable(network: Network) {
+            val previous = defaultNetwork
+            defaultNetwork = network
+            networkAvailable = true
+            if (previous != null && previous != network && isTracking &&
+                deliveryWatchdog.shouldReconnectOnNetworkChange(SystemClock.elapsedRealtime())
+            ) {
+                locationDataSource.forceReconnect("cambio de red")
+            }
+        }
+
+        override fun onLost(network: Network) {
+            if (network == defaultNetwork) {
+                defaultNetwork = null
+                networkAvailable = false
+            }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (network == defaultNetwork) {
+                networkAvailable = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+        }
+    }
+
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(locationResult: LocationResult) {
             locationResult.locations.lastOrNull()?.let { location ->
@@ -101,6 +149,7 @@ class LocationForegroundService : Service() {
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         nmeaListener = NmeaListener(this)
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         createNotificationChannel()
     }
 
@@ -140,6 +189,7 @@ class LocationForegroundService : Service() {
         isTracking = true
         samplingPolicy.reset()
         lastSentLocation = null
+        startDeliveryWatchdog()
 
         // Historial del recorrido: el id se genera en el dispositivo (funciona sin conexión).
         historyBuffer.reset()
@@ -185,6 +235,7 @@ class LocationForegroundService : Service() {
 
         lastSentLocation = null
         samplingPolicy.reset()
+        stopDeliveryWatchdog()
 
         if (BuildConfig.DEBUG) {
             nmeaListener.stop()
@@ -238,6 +289,7 @@ class LocationForegroundService : Service() {
             driverId = currentDriverId
         )
 
+        deliveryWatchdog.onWriteQueued(nowMs)
         serviceScope.launch {
             try {
                 repository.sendLocationUpdate(currentBusId, locationUpdate)
@@ -261,6 +313,63 @@ class LocationForegroundService : Service() {
         )?.let { batch -> historyDataSource.writeBatch(tripId, batch) }
     }
 
+    private fun startDeliveryWatchdog() {
+        deliveryWatchdog.reset(SystemClock.elapsedRealtime())
+        shownStalledSinceMs = null
+        locationDataSource.onWriteSettled = { confirmed ->
+            deliveryWatchdog.onWriteSettled(SystemClock.elapsedRealtime(), confirmed)
+            refreshDeliveryNotification()
+        }
+
+        defaultNetwork = connectivityManager.activeNetwork
+        networkAvailable = defaultNetwork != null
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback, Handler(Looper.getMainLooper()))
+            networkCallbackRegistered = true
+        } catch (e: RuntimeException) {
+            Timber.e(e, "No se pudo registrar el callback de red")
+        }
+
+        watchdogJob?.cancel()
+        watchdogJob = serviceScope.launch {
+            while (isActive) {
+                delay(WATCHDOG_TICK_MS)
+                val nowMs = SystemClock.elapsedRealtime()
+                if (deliveryWatchdog.shouldReconnect(nowMs, networkAvailable)) {
+                    locationDataSource.forceReconnect(
+                        "${deliveryWatchdog.pendingWrites} escrituras sin confirmar"
+                    )
+                }
+                refreshDeliveryNotification()
+            }
+        }
+    }
+
+    private fun stopDeliveryWatchdog() {
+        watchdogJob?.cancel()
+        watchdogJob = null
+        locationDataSource.onWriteSettled = null
+        if (networkCallbackRegistered) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback)
+            } catch (e: IllegalArgumentException) {
+                Timber.w(e, "El callback de red ya no estaba registrado")
+            }
+            networkCallbackRegistered = false
+        }
+        defaultNetwork = null
+    }
+
+    /** Actualiza la notificación solo cuando cambia el estado de entrega. */
+    private fun refreshDeliveryNotification() {
+        if (!isTracking) return
+        val nowMs = SystemClock.elapsedRealtime()
+        val stalledSince = if (deliveryWatchdog.isStalled(nowMs)) deliveryWatchdog.lastConfirmedAtMs else null
+        if (stalledSince == shownStalledSinceMs) return
+        shownStalledSinceMs = stalledSince
+        notificationManager.notify(NOTIFICATION_ID, createNotification())
+    }
+
     private fun createNotification(): Notification {
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -270,9 +379,26 @@ class LocationForegroundService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val stalledSince = shownStalledSinceMs
+        val text = if (stalledSince == null) {
+            "Recorrido activo - Bus: $currentBusId"
+        } else {
+            // Reloj monótono -> hora de pared para mostrarla al conductor.
+            val wallMs = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - stalledSince)
+            val hour = SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(wallMs))
+            "Sin conexión con el servidor desde las $hour"
+        }
+        val detail = if (stalledSince == null) {
+            text
+        } else {
+            "$text. Las ubicaciones se siguen guardando y se enviarán al recuperar la conexión."
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("STU Conductor")
-            .setContentText("Recorrido activo - Bus: $currentBusId")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

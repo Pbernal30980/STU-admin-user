@@ -10,4 +10,9 @@
     <string name="route_info">Ruta: %s</string>
     <string name="status_tracking_active">TRACKING ACTIVO</string>
     <string name="status_tracking_inactive">TRACKING DETENIDO</string>
+    <string name="location_disabled_title">Ubicación desactivada</string>
+    <string name="location_disabled_message">Para iniciar el recorrido, activa la ubicación del teléfono. Sin ella no es posible transmitir la posición del bus.</string>
+    <string name="location_disabled_open_settings">Activar ubicación</string>
+    <string name="location_disabled_cancel">Cancelar</string>
+    <string name="location_disabled_status">Ubicación del teléfono desactivada</string>
 </resources>

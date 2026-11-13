@@ -14,6 +14,12 @@ class FirestoreLocationDataSource {
     private val db = FirebaseFirestore.getInstance()
 
     /**
+     * Se invoca (en el hilo principal) cuando el servidor responde una escritura de ubicación:
+     * `true` si la confirmó, `false` si la rechazó. Lo usa el servicio para detectar atascos.
+     */
+    var onWriteSettled: ((confirmed: Boolean) -> Unit)? = null
+
+    /**
      * Encola la escritura sin esperar la confirmación del servidor. Sin conexión, la caché
      * offline de Firestore conserva la escritura y la sincroniza al reconectar; esperar el
      * ack (.await()) bloquearía la corrutina indefinidamente mientras no haya red.
@@ -23,9 +29,23 @@ class FirestoreLocationDataSource {
         // Se envía un mapa explícito: serializar el objeto Parcelable agrega el campo
         // "stability" (Parcelable.getStability(), Android 12+), que las reglas rechazan.
         docRef.set(location.toMap(), SetOptions.merge())
+            .addOnSuccessListener { onWriteSettled?.invoke(true) }
             .addOnFailureListener { error ->
                 Log.e(TAG, "Error escribiendo ubicación del bus ${location.busId}", error)
+                onWriteSettled?.invoke(false)
             }
+    }
+
+    /**
+     * Cierra y vuelve a abrir la conexión de Firestore. Las escrituras en cola no se pierden:
+     * se reenvían por la conexión nueva. Corrige el caso de una conexión "medio abierta" que
+     * el SDK no detecta por sí mismo (ver DeliveryWatchdog).
+     */
+    fun forceReconnect(reason: String) {
+        Log.w(TAG, "Reconectando Firestore: $reason")
+        db.disableNetwork()
+            .continueWithTask { db.enableNetwork() }
+            .addOnFailureListener { error -> Log.e(TAG, "Error al reconectar Firestore", error) }
     }
 
     /**

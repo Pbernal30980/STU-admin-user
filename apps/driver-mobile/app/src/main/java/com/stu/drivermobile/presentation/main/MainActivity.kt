@@ -1,9 +1,14 @@
 package com.stu.drivermobile.presentation.main
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,6 +16,8 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.stu.drivermobile.R
 import com.stu.drivermobile.databinding.ActivityMainBinding
 import com.stu.drivermobile.presentation.login.LoginActivity
@@ -23,6 +30,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
     private var lastState: MainViewModel.UiState? = null
+
+    /**
+     * RF-CON-05: refresca la pantalla cuando el usuario activa o desactiva la ubicación del
+     * teléfono mientras la app está visible.
+     */
+    private val locationProvidersReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            lastState?.let { renderState(it) }
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -43,6 +60,22 @@ class MainActivity : AppCompatActivity() {
         if (!hasLocationPermissions()) {
             requestLocationPermissions()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            locationProvidersReceiver,
+            IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        lastState?.let { renderState(it) }
+    }
+
+    override fun onStop() {
+        unregisterReceiver(locationProvidersReceiver)
+        super.onStop()
     }
 
     private fun setupEntranceAnimations() {
@@ -79,10 +112,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupViews() {
         binding.btnStartTracking.setOnClickListener {
-            if (hasLocationPermissions()) {
-                viewModel.startTracking()
-            } else {
-                requestLocationPermissions()
+            when {
+                !hasLocationPermissions() -> requestLocationPermissions()
+                // RF-CON-05: sin servicios de ubicación no se puede iniciar el recorrido.
+                !isLocationEnabled() -> showLocationDisabledAlert()
+                else -> viewModel.startTracking()
             }
         }
         binding.btnStopTracking.setOnClickListener { viewModel.stopTracking() }
@@ -116,6 +150,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.tvLastLocation.text = when {
             !hasLocationPermissions() -> "Permiso de ubicación requerido"
+            !isLocationEnabled() -> getString(R.string.location_disabled_status)
             state.lastLocation != null -> "Actualizado: ${state.lastLocation.timestamp}"
             else -> "Waiting for GPS signal..."
         }
@@ -123,6 +158,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateUiForPermissions() {
         lastState?.let { renderState(it) }
+    }
+
+    private fun isLocationEnabled(): Boolean {
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return false
+        return LocationManagerCompat.isLocationEnabled(locationManager)
+    }
+
+    /** RF-CON-05: alerta visual que pide activar la ubicación y lleva a los ajustes del sistema. */
+    private fun showLocationDisabledAlert() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.location_disabled_title)
+            .setMessage(R.string.location_disabled_message)
+            .setPositiveButton(R.string.location_disabled_open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
+            .setNegativeButton(R.string.location_disabled_cancel, null)
+            .show()
     }
 
     private fun hasLocationPermissions(): Boolean {
