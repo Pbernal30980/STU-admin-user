@@ -33,12 +33,20 @@ extensions.configure<ApplicationExtension>("android") {
             isDebuggable = true
             isMinifyEnabled = false
             buildConfigField("boolean", "IS_DEBUG", "true")
+            // Emuladores locales de Firebase solo si se pide de forma explícita:
+            // ./gradlew assembleDebug -PstuUseEmulator=true (por defecto usa producción).
+            buildConfigField(
+                "boolean",
+                "USE_FIREBASE_EMULATOR",
+                (project.findProperty("stuUseEmulator")?.toString() == "true").toString()
+            )
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "src/main/proguard-rules.pro")
             buildConfigField("boolean", "IS_DEBUG", "false")
+            buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
         }
     }
 
