@@ -3,17 +3,24 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EnvironmentInjector,
+  NgZone,
+  runInInjectionContext,
   OnDestroy,
   computed,
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { Firestore, collection, onSnapshot } from '@angular/fire/firestore';
+import { Firestore, collection, disableNetwork, enableNetwork, onSnapshot } from '@angular/fire/firestore';
 import * as L from 'leaflet';
 import { environment } from '../environments/environment';
 import { EtaStop, computeEta } from './bus-eta';
+import { ThemeService } from './theme.service';
+import { BusMarkerAnimator, BusMarkerState } from './bus-marker-animator';
+import { LATENCY_THRESHOLD_MS, LatencyRecorderService } from './latency-recorder.service';
 
 interface RoutePathPoint {
   lat: number;
@@ -104,6 +111,27 @@ export class App implements AfterViewInit, OnDestroy {
   private readonly routeLayer = L.layerGroup();
   private readonly userLayer = L.layerGroup();
   private readonly busLayer = L.layerGroup();
+  private readonly ngZone = inject(NgZone);
+  private readonly injector = inject(EnvironmentInjector);
+
+  /*
+   * Vigilante de la conexión en tiempo real. En celulares, al cambiar de red o bloquear la
+   * pantalla, el canal de Firestore puede quedar abierto sin recibir datos (el bus "se congela"
+   * hasta recargar). Si un bus en recorrido lleva demasiado sin actualizarse, se reconecta.
+   * Un bus activo envía al menos cada 30 s (detenido), así que 45 s sin datos es anómalo.
+   */
+  private static readonly STALL_THRESHOLD_MS = 45_000;
+  private static readonly RECONNECT_COOLDOWN_MS = 60_000;
+  private lastReconnectAt = 0;
+  private realtimeWatchdog: ReturnType<typeof setInterval> | null = null;
+  private readonly onPageResume = () => {
+    if (document.visibilityState === 'visible') {
+      void this.checkRealtimeConnection(20_000);
+    }
+  };
+  private readonly onOnline = () => void this.checkRealtimeConnection(0);
+  // Marcadores de bus persistentes que se deslizan entre posiciones (ver bus-marker-animator.ts).
+  private readonly busMarkers = new BusMarkerAnimator(this.busLayer, (fn) => this.ngZone.runOutsideAngular(fn));
   private routesUnsubscribe: (() => void) | null = null;
   private stopsUnsubscribe: (() => void) | null = null;
   private busesUnsubscribe: (() => void) | null = null;
@@ -137,8 +165,31 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly selectedRouteId = signal<string | null>(null);
   protected readonly mapReady = signal(false);
   protected readonly searchQuery = signal('');
-  protected readonly theme = signal<'light' | 'dark'>('light');
+  private readonly themeService = inject(ThemeService);
+  protected readonly latency = inject(LatencyRecorderService);
+  protected readonly latencyThresholdMs = LATENCY_THRESHOLD_MS;
+
+  /** Formatea milisegundos como segundos para el panel de latencia. */
+  protected seconds(ms: number | null): string {
+    return ms === null ? '—' : `${(ms / 1000).toFixed(2)} s`;
+  }
   protected readonly panelExpanded = signal(false);
+
+  /*
+   * Aviso "Desliza hacia abajo para contraer": aparece al abrir el panel con un tambaleo y se
+   * oculta solo (liberando espacio); reaparece mientras se mantiene presionado el tirador.
+   */
+  protected readonly sheetHintVisible = signal(false);
+  protected readonly sheetHintWobble = signal(false);
+  /** Cambia cuando el resumen del panel cambia de alto: recalcula la parte visible del panel contraído. */
+  private readonly panelLayoutTick = signal(0);
+  /** 'down': panel abierto (deslizar para contraer); 'up': panel contraído (deslizar para desplegar). */
+  protected readonly sheetHintDirection = signal<'down' | 'up'>('down');
+  private static readonly SHEET_HINT_AUTO_HIDE_MS = 3000;
+  private static readonly SHEET_HINT_RELEASE_HIDE_MS = 700;
+  private sheetHintTimer: ReturnType<typeof setTimeout> | null = null;
+  private sheetHintHolding = false;
+  private wasPanelExpanded = false;
   protected readonly panelDragging = signal(false);
   protected readonly panelDragOffset = signal(0);
   protected readonly viewportMode = signal<'mobile' | 'desktop'>('mobile');
@@ -364,7 +415,6 @@ export class App implements AfterViewInit, OnDestroy {
   });
 
   constructor() {
-    this.hydrateTheme();
     this.updateViewportMode();
     window.addEventListener('resize', this.resizeListener);
 
@@ -383,6 +433,23 @@ export class App implements AfterViewInit, OnDestroy {
       this.renderMapContent();
     });
 
+    // El alto del resumen cambia después de dibujarse (por ejemplo al seleccionar una ruta aparecen
+    // los rectángulos): se observa para que el panel contraído muestre siempre el resumen completo.
+    effect((onCleanup) => {
+      const summary = this.bottomSheet()?.nativeElement.querySelector<HTMLElement>('.sheet-summary');
+      if (!summary || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.panelLayoutTick.update((tick) => tick + 1));
+      observer.observe(summary);
+      onCleanup(() => observer.disconnect());
+    });
+
+    effect(() => {
+      const expanded = this.panelExpanded();
+      untracked(() => this.onPanelExpandedChange(expanded));
+    });
+
     effect(() => {
       const selectedRouteId = this.selectedRouteId();
 
@@ -392,6 +459,39 @@ export class App implements AfterViewInit, OnDestroy {
     });
 
     this.startRealtimeListeners();
+
+    document.addEventListener('visibilitychange', this.onPageResume);
+    window.addEventListener('online', this.onOnline);
+    this.ngZone.runOutsideAngular(() => {
+      this.realtimeWatchdog = setInterval(() => void this.checkRealtimeConnection(), 15_000);
+    });
+  }
+
+  /** Reconecta Firestore si un bus en recorrido dejó de actualizarse más de lo esperado. */
+  private async checkRealtimeConnection(thresholdMs = App.STALL_THRESHOLD_MS): Promise<void> {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastReconnectAt < App.RECONNECT_COOLDOWN_MS) {
+      return;
+    }
+    const newest = Math.max(0, ...this.busLocations().map((location) => location.timestampMs));
+    const silenceMs = now - newest;
+    // Solo buses en recorrido reciente: una ubicación abandonada hace >10 min no justifica
+    // reconectar cada minuto (cada reconexión vuelve a leer los documentos escuchados).
+    if (!newest || silenceMs <= Math.max(thresholdMs, 1) || silenceMs > 10 * 60_000) {
+      return;
+    }
+
+    this.lastReconnectAt = now;
+    try {
+      await runInInjectionContext(this.injector, () => disableNetwork(this.firestore));
+      await runInInjectionContext(this.injector, () => enableNetwork(this.firestore));
+      console.info('[user-web] Conexión en tiempo real reiniciada: un bus llevaba', Math.round((now - newest) / 1000), 's sin actualizarse.');
+    } catch (error) {
+      console.error('[user-web] No se pudo reiniciar la conexión en tiempo real:', error);
+    }
   }
 
   ngAfterViewInit(): void {
@@ -401,6 +501,13 @@ export class App implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('resize', this.resizeListener);
+    document.removeEventListener('visibilitychange', this.onPageResume);
+    window.removeEventListener('online', this.onOnline);
+    if (this.realtimeWatchdog) {
+      clearInterval(this.realtimeWatchdog);
+    }
+    this.busMarkers.clear();
+    this.clearSheetHintTimer();
 
     this.routesUnsubscribe?.();
     this.stopsUnsubscribe?.();
@@ -492,19 +599,31 @@ export class App implements AfterViewInit, OnDestroy {
   }
 
   protected toggleTheme(): void {
-    const nextTheme = this.theme() === 'dark' ? 'light' : 'dark';
-    this.applyTheme(nextTheme);
+    this.themeService.toggle();
   }
 
   protected isDarkTheme(): boolean {
-    return this.theme() === 'dark';
+    return this.themeService.isDark();
   }
 
-  protected shouldShowLocationBanner(): boolean {
-    return !(this.viewportMode() === 'mobile' && !!this.selectedRoute() && !this.panelExpanded());
-  }
+  /** Texto corto junto al título del panel; el mensaje completo queda como descripción accesible. */
+  protected readonly locationShortLabel = computed(() => {
+    switch (this.locationStatus()) {
+      case 'locating':
+        return 'Ubicando…';
+      case 'ready': {
+        const accuracy = this.userLocation()?.accuracy;
+        return accuracy ? `Tú · ±${Math.round(accuracy)} m` : 'Tu ubicación';
+      }
+      case 'error':
+        return 'Sin ubicación';
+      default:
+        return null;
+    }
+  });
 
   protected panelTransform(): string {
+    this.panelLayoutTick();
     const translateX = this.viewportMode() === 'desktop' ? '-50%' : '0';
     const peekHeight = this.getPanelPeekHeight();
 
@@ -526,7 +645,17 @@ export class App implements AfterViewInit, OnDestroy {
       return;
     }
 
-    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+    try {
+      (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Algunos navegadores rechazan la captura si el puntero ya terminó; el arrastre sigue funcionando.
+    }
+    // Mantener presionado el tirador muestra el aviso justo debajo: "hacia abajo para contraer"
+    // con el panel abierto y "hacia arriba para desplegar" con el panel contraído. Se muestra antes
+    // de medir el desplazamiento para que la parte visible del panel contraído incluya el aviso.
+    this.sheetHintHolding = true;
+    this.showSheetHint(this.panelExpanded() ? 'down' : 'up', false, null);
+
     this.panelDragging.set(true);
     this.panelDragStartY = event.clientY;
     this.panelDragStartOffset = this.panelExpanded() ? 0 : this.getPanelCollapsedOffset();
@@ -572,6 +701,58 @@ export class App implements AfterViewInit, OnDestroy {
     this.panelDragging.set(false);
     this.panelDragOffset.set(0);
     this.panelInteractionMoved = false;
+
+    if (this.panelExpanded() !== currentExpanded) {
+      // Pequeña vibración al cambiar de posición (solo en dispositivos que la admiten).
+      navigator.vibrate?.(8);
+    }
+
+    // Al soltar, el aviso se oculta tras un momento. Si el panel se acaba de abrir, el efecto de
+    // apertura lo reemplaza por "Desliza hacia abajo para contraer" con su animación.
+    this.sheetHintHolding = false;
+    this.scheduleSheetHintHide(App.SHEET_HINT_RELEASE_HIDE_MS);
+  }
+
+  private onPanelExpandedChange(expanded: boolean): void {
+    if (expanded && !this.wasPanelExpanded && !this.sheetHintHolding) {
+      this.showSheetHint('down', true, App.SHEET_HINT_AUTO_HIDE_MS);
+    }
+    if (!expanded) {
+      this.hideSheetHint();
+    }
+    this.wasPanelExpanded = expanded;
+  }
+
+  private showSheetHint(direction: 'down' | 'up', wobble: boolean, autoHideMs: number | null): void {
+    this.clearSheetHintTimer();
+    this.sheetHintDirection.set(direction);
+    this.sheetHintWobble.set(wobble);
+    this.sheetHintVisible.set(true);
+    if (autoHideMs !== null) {
+      this.scheduleSheetHintHide(autoHideMs);
+    }
+  }
+
+  private scheduleSheetHintHide(delayMs: number): void {
+    this.clearSheetHintTimer();
+    this.sheetHintTimer = setTimeout(() => {
+      if (!this.sheetHintHolding) {
+        this.hideSheetHint();
+      }
+    }, delayMs);
+  }
+
+  private hideSheetHint(): void {
+    this.clearSheetHintTimer();
+    this.sheetHintVisible.set(false);
+    this.sheetHintWobble.set(false);
+  }
+
+  private clearSheetHintTimer(): void {
+    if (this.sheetHintTimer !== null) {
+      clearTimeout(this.sheetHintTimer);
+      this.sheetHintTimer = null;
+    }
   }
 
   protected isSelectedRoute(routeId: string): boolean {
@@ -630,18 +811,6 @@ export class App implements AfterViewInit, OnDestroy {
     }
 
     return (this.activeBusLocationsByRoute().get(route.id)?.length ?? 0) > 0;
-  }
-
-  private hydrateTheme(): void {
-    const storedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-    this.applyTheme(storedTheme === 'dark' || (!storedTheme && prefersDark) ? 'dark' : 'light');
-  }
-
-  private applyTheme(theme: 'light' | 'dark'): void {
-    this.theme.set(theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('theme', theme);
   }
 
   private matchesSearch(route: RouteDocument, normalizedQuery = this.searchQuery().trim().toLowerCase()): boolean {
@@ -712,10 +881,15 @@ export class App implements AfterViewInit, OnDestroy {
     this.busLocationsUnsubscribe = onSnapshot(
       this.activeLocationsCollection,
       (snapshot) => {
+        const receivedMs = Date.now();
         const locations = snapshot.docs
           .map((docSnapshot) => this.mapBusLocationDocument(docSnapshot.id, docSnapshot.data()))
           .filter((item): item is BusLiveLocation => item !== null);
         this.busLocations.set(locations);
+        // Registro de latencia (solo con ?latencia=1): emisión del teléfono → dibujo en el mapa.
+        if (this.latency.enabled && !snapshot.metadata.fromCache) {
+          this.latency.record(locations, receivedMs);
+        }
       },
       (error) => {
         console.error('[user-web] Error al leer ubicaciones activas:', error);
@@ -843,7 +1017,6 @@ export class App implements AfterViewInit, OnDestroy {
 
     this.routeLayer.clearLayers();
     this.userLayer.clearLayers();
-    this.busLayer.clearLayers();
 
     const routesToDraw = this.mapRoutes();
     const selectedRoute = this.selectedRoute();
@@ -923,6 +1096,7 @@ export class App implements AfterViewInit, OnDestroy {
       });
     }
 
+    const busStates: BusMarkerState[] = [];
     visibleBusLocations.forEach((location) => {
       const bus = busesById.get(location.busId);
       if (!bus) {
@@ -933,21 +1107,13 @@ export class App implements AfterViewInit, OnDestroy {
       const freshness = this.mapBusFreshness(freshnessMs);
       const routeName = routesById.get(bus.routeId)?.name || (bus.routeId ? `Ruta ${bus.routeId}` : 'Sin ruta');
 
-      const busMarker = L.marker([location.lat, location.lng], {
-        icon: L.divIcon({
-          className: 'stu-bus-marker',
-          html: `
-            <div style="position: relative; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ffffff; background: ${freshness.color}; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35); display: flex; align-items: center; justify-content: center;">
-              <span style="font-size: 12px; color: #ffffff; line-height: 1;">🚌</span>
-            </div>
-          `,
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
-          popupAnchor: [0, -14],
-        }),
-      });
-
-      busMarker.bindPopup(`
+      busStates.push({
+        busId: location.busId,
+        lat: location.lat,
+        lng: location.lng,
+        timestampMs: location.timestampMs,
+        iconColor: freshness.color,
+        popupHtml: `
         <div class="stop-popup">
           <strong>Bus ${bus.plate || location.busId}</strong>
           <p>Ruta: ${routeName}</p>
@@ -955,11 +1121,11 @@ export class App implements AfterViewInit, OnDestroy {
           <p>Velocidad: ${Math.max(0, Math.round(location.speed * 3.6))} km/h</p>
           <p>Actualizado: ${new Date(location.timestampMs).toLocaleTimeString()}</p>
         </div>
-      `);
-
-      busMarker.addTo(this.busLayer);
+      `,
+      });
       bounds.extend([location.lat, location.lng]);
     });
+    this.busMarkers.sync(busStates);
 
     if (userLocation) {
       const userMarker = L.marker([userLocation.lat, userLocation.lng], {
@@ -1308,21 +1474,52 @@ export class App implements AfterViewInit, OnDestroy {
   private getPanelPeekHeight(): number {
     const fallbackPeekHeight = this.selectedRoute() ? 132 : 72;
 
-    if (this.viewportMode() === 'desktop') {
-      return fallbackPeekHeight;
-    }
-
     const bottomSheetElement = this.bottomSheet()?.nativeElement;
     if (!bottomSheetElement) {
       return fallbackPeekHeight;
     }
 
-    return this.getMobileCollapsedPeekHeight(bottomSheetElement, fallbackPeekHeight);
+    // Móvil y escritorio: la parte visible se ajusta al contenido real del resumen (tirador,
+    // título y rectángulos), así no se recorta ni ocupa más mapa del necesario.
+    const hintHeight = this.getSheetHintHeight(bottomSheetElement);
+    return this.getCollapsedPeekHeight(bottomSheetElement, fallbackPeekHeight) + hintHeight;
   }
 
-  private getMobileCollapsedPeekHeight(bottomSheetElement: HTMLElement, fallbackPeekHeight: number): number {
+  /**
+   * Los rectángulos de próxima estación y tiempo de llegada se pliegan con animación al desplegar
+   * el panel. Al contraerlo vuelven a aparecer, así que la parte visible se calcula con su altura
+   * completa (y no con la que tienen a mitad de la animación).
+   */
+  private getHiddenStatsHeight(bottomSheetElement: HTMLElement): number {
+    const wrap = bottomSheetElement.querySelector<HTMLElement>('.sheet-stats-wrap');
+    const inner = wrap?.querySelector<HTMLElement>('.sheet-stats-inner');
+    if (!wrap || !inner) {
+      return 0;
+    }
+    return Math.max(0, inner.scrollHeight - wrap.getBoundingClientRect().height);
+  }
+
+  /**
+   * Alto que ocupa el aviso del tirador cuando está visible. Con el panel contraído se suma a la
+   * parte visible para que el aviso aparezca bajo el tirador sin tapar el resumen.
+   */
+  private getSheetHintHeight(bottomSheetElement: HTMLElement): number {
+    if (!this.sheetHintVisible()) {
+      return 0;
+    }
+    const contentHeight = bottomSheetElement.querySelector<HTMLElement>('.sheet-hint-inner')?.scrollHeight ?? 0;
+    if (contentHeight <= 0) {
+      return 0;
+    }
+    const gap = Number.parseFloat(window.getComputedStyle(bottomSheetElement).rowGap) || 0;
+    return contentHeight + gap;
+  }
+
+  private getCollapsedPeekHeight(bottomSheetElement: HTMLElement, fallbackPeekHeight: number): number {
     const dragZoneHeight = bottomSheetElement.querySelector<HTMLElement>('.sheet-drag-zone')?.getBoundingClientRect().height ?? 0;
-    const summaryHeight = bottomSheetElement.querySelector<HTMLElement>('.sheet-summary')?.getBoundingClientRect().height ?? 0;
+    const summaryHeight =
+      (bottomSheetElement.querySelector<HTMLElement>('.sheet-summary')?.getBoundingClientRect().height ?? 0) +
+      this.getHiddenStatsHeight(bottomSheetElement);
 
     if (dragZoneHeight <= 0 || summaryHeight <= 0) {
       return fallbackPeekHeight;

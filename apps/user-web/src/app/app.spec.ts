@@ -267,4 +267,95 @@ describe('App', () => {
     expect(route.etaLabel).toBe('9 min');
     expect(route.pathCoordinates).toHaveLength(2);
   });
+
+  describe('aviso "Desliza hacia abajo para contraer"', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const createApp = () => {
+      jest.useFakeTimers();
+      return TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
+    };
+
+    it('aparece con tambaleo al abrir el panel y se oculta solo', () => {
+      const app = createApp();
+
+      app.panelExpanded.set(true);
+      TestBed.flushEffects();
+      expect(app.sheetHintVisible()).toBe(true);
+      expect(app.sheetHintWobble()).toBe(true);
+
+      jest.advanceTimersByTime(3100);
+      expect(app.sheetHintVisible()).toBe(false);
+    });
+
+    it('reaparece al mantener presionado el tirador y se oculta al soltar sin contraer', () => {
+      const app = createApp();
+      app.panelExpanded.set(true);
+      TestBed.flushEffects();
+      jest.advanceTimersByTime(3100);
+      expect(app.sheetHintVisible()).toBe(false);
+
+      app.bottomSheet = () => ({ nativeElement: document.createElement('section') });
+      const target = { setPointerCapture: jest.fn() };
+      app.beginPanelDrag({ clientY: 100, pointerId: 1, currentTarget: target, preventDefault: jest.fn() });
+      expect(app.sheetHintVisible()).toBe(true);
+      expect(app.sheetHintWobble()).toBe(false);
+
+      jest.advanceTimersByTime(5000); // mientras se mantiene presionado no se oculta
+      expect(app.sheetHintVisible()).toBe(true);
+
+      // Soltar tras moverlo un poco hacia arriba: el panel sigue abierto
+      app.updatePanelDrag({ clientY: 80, preventDefault: jest.fn() });
+      app.endPanelDrag({ clientY: 80, preventDefault: jest.fn() });
+      TestBed.flushEffects();
+      expect(app.panelExpanded()).toBe(true);
+      jest.advanceTimersByTime(800);
+      expect(app.sheetHintVisible()).toBe(false);
+    });
+
+    it('con el panel contraído, al presionar el tirador indica deslizar hacia arriba', () => {
+      const app = createApp();
+      app.bottomSheet = () => ({ nativeElement: document.createElement('section') });
+      app.getPanelCollapsedOffset = () => 300; // jsdom no calcula alturas
+      const target = { setPointerCapture: jest.fn() };
+
+      app.beginPanelDrag({ clientY: 500, pointerId: 1, currentTarget: target, preventDefault: jest.fn() });
+      expect(app.panelExpanded()).toBe(false);
+      expect(app.sheetHintVisible()).toBe(true);
+      expect(app.sheetHintDirection()).toBe('up');
+
+      // Soltar sin llegar a desplegarlo: el aviso se oculta tras un momento.
+      app.updatePanelDrag({ clientY: 490, preventDefault: jest.fn() });
+      app.endPanelDrag({ clientY: 490, preventDefault: jest.fn() });
+      TestBed.flushEffects();
+      jest.advanceTimersByTime(800);
+      expect(app.sheetHintVisible()).toBe(false);
+    });
+
+    it('al desplegar con un toque cambia al aviso de contraer', () => {
+      const app = createApp();
+      app.bottomSheet = () => ({ nativeElement: document.createElement('section') });
+      const target = { setPointerCapture: jest.fn() };
+
+      app.beginPanelDrag({ clientY: 500, pointerId: 1, currentTarget: target, preventDefault: jest.fn() });
+      app.endPanelDrag({ clientY: 500, preventDefault: jest.fn() });
+      TestBed.flushEffects();
+
+      expect(app.panelExpanded()).toBe(true);
+      expect(app.sheetHintDirection()).toBe('down');
+      expect(app.sheetHintWobble()).toBe(true);
+      jest.advanceTimersByTime(3100);
+      expect(app.sheetHintVisible()).toBe(false);
+    });
+
+    it('se oculta al contraer el panel', () => {
+      const app = createApp();
+      app.panelExpanded.set(true);
+      TestBed.flushEffects();
+
+      app.panelExpanded.set(false);
+      TestBed.flushEffects();
+      expect(app.sheetHintVisible()).toBe(false);
+    });
+  });
 });

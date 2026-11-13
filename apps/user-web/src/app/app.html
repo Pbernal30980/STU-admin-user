@@ -6,10 +6,7 @@
 		<div class="top-bar-row">
 			<div class="brand-lockup">
 				<div class="brand-mark">STU</div>
-				<div>
-					<p class="eyebrow">Sistema de geolocalización</p>
-					<h1>Rutas en tiempo real</h1>
-				</div>
+				<h1>Rutas en tiempo real</h1>
 			</div>
 
 			<div class="top-bar-actions">
@@ -71,6 +68,7 @@
 		[style.transform]="panelTransform()">
 		<div
 			class="sheet-drag-zone"
+			[class.is-hinting]="sheetHintVisible()"
 			(pointerdown)="beginPanelDrag($event)"
 			(pointermove)="updatePanelDrag($event)"
 			(pointerup)="endPanelDrag($event)"
@@ -83,6 +81,23 @@
 			<div class="sheet-handle" aria-hidden="true"></div>
 		</div>
 
+		<!-- Aviso de gesto, justo debajo del tirador: al abrir el panel (con animación) y al mantenerlo presionado. -->
+		<div
+			class="sheet-hint-wrap"
+			[class.is-visible]="sheetHintVisible()"
+			[class.is-nudging]="sheetHintWobble()"
+			[class.is-up]="sheetHintDirection() === 'up'"
+			[attr.aria-hidden]="!sheetHintVisible()">
+			<div class="sheet-hint-inner">
+				<span class="sheet-hint">
+					<svg class="sheet-hint-arrow" viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M6 9.5l6 6 6-6" />
+					</svg>
+					<span>{{ sheetHintDirection() === 'up' ? 'Desliza hacia arriba para desplegar' : 'Desliza hacia abajo para contraer' }}</span>
+				</span>
+			</div>
+		</div>
+
 		<div class="sheet-summary" [class.is-searching]="searchModeActive()">
 			<div class="sheet-summary-main">
 				@if (searchModeActive()) {
@@ -90,32 +105,48 @@
 					<h2>{{ searchResultsCount() }} {{ searchResultsCount() === 1 ? 'ruta encontrada' : 'rutas encontradas' }}</h2>
 					<p class="sheet-summary-copy">Consulta por nombre, descripcion o parada y toca una ruta para verla en el mapa.</p>
 				} @else {
-					<p class="sheet-kicker">Explora las rutas</p>
-					@if (!selectedRoute()) {
-						<h2>Selecciona una ruta</h2>
-					}
+					<div class="sheet-title-row">
+						@if (selectedRoute(); as route) {
+							<h2 class="sheet-route-title">{{ route.name }}</h2>
+						} @else {
+							<h2 class="sheet-route-title">Selecciona una ruta</h2>
+						}
+
+						@if (locationShortLabel(); as locationLabel) {
+							<span
+								class="location-chip"
+								[class.is-error]="locationStatus() === 'error'"
+								[attr.title]="locationMessage()"
+								role="status"
+								[attr.aria-label]="locationMessage()">
+								<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'" aria-hidden="true"></span>
+								<span>{{ locationLabel }}</span>
+							</span>
+						}
+					</div>
 					@if (selectedRoute(); as route) {
-						<div class="selected-route-compact">
-							<div class="selected-route-compact-item">
-								<span class="selected-route-label">Proxima estacion</span>
-								@if (selectedRoutePrimaryBus(); as primaryBus) {
-									<strong>{{ primaryBus.nextStopName }}</strong>
-								} @else {
-									<strong>Sin estacion proxima</strong>
-								}
-							</div>
-							<div class="selected-route-compact-item">
-								<span class="selected-route-label">ETA</span>
-								<strong>{{ isRouteEnabled(route) && getRouteEtaLabel(route) ? getRouteEtaLabel(route) : 'Sin ETA' }}</strong>
-							</div>
-							<div class="selected-route-compact-item">
-								<span class="selected-route-label">Ruta seleccionada</span>
-								<strong>{{ route.name }}</strong>
+						<!-- Con el panel desplegado se desvanecen: la tarjeta del bus muestra los mismos datos. -->
+						<div class="sheet-stats-wrap" [class.is-hidden]="panelExpanded()" [attr.aria-hidden]="panelExpanded()">
+							<div class="sheet-stats-inner">
+								<div class="selected-route-compact">
+									<div class="selected-route-compact-item">
+										<span class="selected-route-label">Próxima estación</span>
+										@if (selectedRoutePrimaryBus(); as primaryBus) {
+											<strong>{{ primaryBus.nextStopName }}</strong>
+										} @else {
+											<strong>Sin estación próxima</strong>
+										}
+									</div>
+									<div class="selected-route-compact-item">
+										<span class="selected-route-label">Tiempo de llegada</span>
+										<strong>{{ isRouteEnabled(route) && getRouteEtaLabel(route) ? getRouteEtaLabel(route) : 'Sin dato' }}</strong>
+									</div>
+								</div>
 							</div>
 						</div>
 					} @else {
 						<p class="sheet-summary-copy">
-							{{ mapRoutesCount() ? 'Mostrando hasta tres trazos en el mapa' : 'Selecciona una ruta para verla en el mapa' }}
+							{{ mapRoutesCount() ? 'Se muestran hasta tres rutas a la vez en el mapa' : 'Toca una ruta para verla en el mapa' }}
 						</p>
 					}
 				}
@@ -130,16 +161,6 @@
 				</button>
 			}
 		</div>
-
-		@if (panelExpanded()) {
-			<div class="sheet-cta is-expanded">
-				<span class="sheet-cta-icon" aria-hidden="true">↓</span>
-				<div class="sheet-cta-copy-wrap">
-					<p class="sheet-cta-title">Desliza hacia abajo para contraer</p>
-					<p class="sheet-cta-copy">Mantén el dedo o el mouse sobre el tirador para plegar el panel.</p>
-				</div>
-			</div>
-		}
 
 		<div class="sheet-body">
 			@if (searchModeActive()) {
@@ -196,13 +217,6 @@
 					</div>
 				}
 			} @else {
-				@if (locationMessage() && shouldShowLocationBanner()) {
-					<div class="location-banner" [class.is-error]="locationStatus() === 'error'">
-						<span class="location-dot" [class.is-ready]="locationStatus() === 'ready'"></span>
-						<p>{{ locationMessage() }}</p>
-					</div>
-				}
-
 				@if (loading()) {
 					<div class="empty-state">
 						<div class="spinner"></div>
@@ -211,22 +225,15 @@
 				} @else if (!selectedRoute() || panelExpanded()) {
 					@if (selectedRoute(); as route) {
 						<article class="selected-route-panel">
+							<!-- El nombre de la ruta ya está en el título del panel: aquí solo estado y acción. -->
 							<div class="selected-route-header">
-								<div>
-									<p class="selected-route-kicker">Ruta seleccionada</p>
-									<h3>{{ route.name }}</h3>
+								<div class="route-badges">
+									<span class="status-pill" [class.is-active]="isRouteEnabled(route)">
+										{{ getRouteEnabledLabel(route) }}
+									</span>
 								</div>
 
 								<button type="button" class="clear-selection" (click)="clearSelection()">Limpiar</button>
-							</div>
-
-							<div class="route-badges">
-								@if (isRouteEnabled(route) && getRouteEtaLabel(route); as selectedEta) {
-									<span class="eta-pill">ETA {{ selectedEta }}</span>
-								}
-								<span class="status-pill" [class.is-active]="isRouteEnabled(route)">
-									{{ getRouteEnabledLabel(route) }}
-								</span>
 							</div>
 
 							@if (!selectedRouteHasActiveBuses()) {
@@ -236,10 +243,21 @@
 							} @else {
 								<div class="selected-stops">
 									@for (bus of selectedRouteActiveBuses(); track bus.plate) {
-										<div class="stop-chip">
-											<strong>Bus {{ bus.plate }}</strong>
-											<span>Siguiente parada: {{ bus.nextStopName }}</span>
-											<span>ETA aprox: {{ bus.etaMinutes !== null ? (bus.etaMinutes + ' min') : 'Sin dato' }}</span>
+										<div class="bus-card">
+											<p class="bus-card-title">
+												<span class="bus-card-icon" aria-hidden="true">🚌</span>
+												Bus {{ bus.plate }}
+											</p>
+											<div class="selected-route-compact">
+												<div class="selected-route-compact-item">
+													<span class="selected-route-label">Próxima estación</span>
+													<strong>{{ bus.nextStopName }}</strong>
+												</div>
+												<div class="selected-route-compact-item">
+													<span class="selected-route-label">Tiempo de llegada</span>
+													<strong>{{ bus.etaMinutes !== null ? (bus.etaMinutes + ' min') : 'Sin dato' }}</strong>
+												</div>
+											</div>
 										</div>
 									}
 								</div>
@@ -329,3 +347,41 @@
 		</div>
 	</section>
 </div>
+
+@if (latency.enabled) {
+	<aside class="latency-panel" aria-label="Registro de latencia">
+		<p class="latency-title">Registro de latencia</p>
+
+		<p class="latency-section">Con cobertura <span>(requisito ≤ 5 s)</span></p>
+		<dl class="latency-grid">
+			<dt>Muestras</dt><dd>{{ latency.stats().coverage.count }}</dd>
+			<dt>Mediana</dt><dd>{{ seconds(latency.stats().coverage.medianMs) }}</dd>
+			<dt>Percentil 95</dt>
+			<dd [class.latency-ok]="latency.stats().coverage.p95Ms !== null && latency.stats().coverage.p95Ms! <= latencyThresholdMs"
+				[class.latency-bad]="latency.stats().coverage.p95Ms !== null && latency.stats().coverage.p95Ms! > latencyThresholdMs">
+				{{ seconds(latency.stats().coverage.p95Ms) }}
+			</dd>
+			<dt>Máximo</dt><dd>{{ seconds(latency.stats().coverage.maxMs) }}</dd>
+		</dl>
+
+		<p class="latency-section">General <span>(incluye zonas sin señal)</span></p>
+		<dl class="latency-grid">
+			<dt>Muestras</dt><dd>{{ latency.stats().count }}</dd>
+			<dt>Percentil 95</dt><dd>{{ seconds(latency.stats().p95Ms) }}</dd>
+			<dt>Sin cobertura</dt>
+			<dd>{{ latency.stats().queuedCount }}{{ latency.stats().queuedPct === null ? '' : ' (' + latency.stats().queuedPct!.toFixed(0) + ' %)' }}</dd>
+		</dl>
+
+		@if (latency.stats().negativeCount > 0) {
+			<p class="latency-warning">
+				{{ latency.stats().negativeCount }} muestras negativas: los relojes del teléfono y de este equipo
+				difieren al menos {{ (latency.stats().clockOffsetMs / 1000).toFixed(2) }} s.
+				Corrigiendo ese desfase, el p95 con cobertura sería ≥ {{ seconds(latency.stats().p95CorrectedMs) }}.
+			</p>
+		}
+		<div class="latency-actions">
+			<button type="button" (click)="latency.downloadCsv()" [disabled]="!latency.samples().length">Descargar CSV</button>
+			<button type="button" (click)="latency.clear()" [disabled]="!latency.samples().length">Borrar</button>
+		</div>
+	</aside>
+}
