@@ -43,12 +43,63 @@ test("bus rumbo norte entre p1 y p2: siguiente parada p2 y ETA a las pendientes"
   assert.equal(eta.stopEtas["p3"], 7);
 });
 
-test("bus rumbo sur cerca de p2: siguiente parada p1 y sentido inverso", () => {
-  const eta = computeEta({lat: 3.9402, lng: -76.4950, speed: 0, bearing: 180}, stops, path);
+test("bus rumbo sur que acaba de pasar p2: siguiente parada p1 y sentido inverso", () => {
+  const eta = computeEta({lat: 3.9398, lng: -76.4950, speed: 0, bearing: 180}, stops, path);
   assert.ok(eta);
   assert.equal(eta.nextStopId, "p1");
   assert.equal(eta.movingForward, false);
   assert.deepEqual(Object.keys(eta.stopEtas), ["p1"]);
+});
+
+// Regresión: pasada la mitad del tramo la parada más cercana es la que el bus tiene delante,
+// y no debe saltarse (antes anunciaba p3 y dejaba a p2 sin ETA).
+test("bus rumbo norte a 220 m de p2: la siguiente parada sigue siendo p2", () => {
+  const eta = computeEta({lat: 3.9380, lng: -76.4950, speed: 0, bearing: 1}, stops, path);
+  assert.ok(eta);
+  assert.equal(eta.nextStopId, "p2");
+  assert.equal(eta.movingForward, true);
+  assert.deepEqual(Object.keys(eta.stopEtas), ["p2", "p3"]);
+  // ~222 m a 5 m/s = 44 s + 30 s de permanencia = 74 s → 1 min
+  assert.equal(eta.nextStopEtaMinutes, 1);
+});
+
+test("bus rumbo norte que acaba de pasar p2: la siguiente parada es p3", () => {
+  const eta = computeEta({lat: 3.9403, lng: -76.4950, speed: 0, bearing: 1}, stops, path);
+  assert.ok(eta);
+  assert.equal(eta.nextStopId, "p3");
+  assert.deepEqual(Object.keys(eta.stopEtas), ["p3"]);
+});
+
+test("la siguiente parada no cambia de golpe al cruzar la mitad del tramo", () => {
+  const before = computeEta({lat: 3.93499, lng: -76.4950, speed: 0, bearing: 1}, stops, path);
+  const after = computeEta({lat: 3.93501, lng: -76.4950, speed: 0, bearing: 1}, stops, path);
+  assert.equal(before?.nextStopId, "p2");
+  assert.equal(after?.nextStopId, "p2");
+});
+
+test("bus rumbo sur que aún no llega a p2: p2 sigue pendiente, en sentido inverso", () => {
+  const eta = computeEta({lat: 3.9402, lng: -76.4950, speed: 0, bearing: 180}, stops, path);
+  assert.ok(eta);
+  assert.equal(eta.nextStopId, "p2");
+  assert.equal(eta.movingForward, false);
+  assert.deepEqual(Object.keys(eta.stopEtas), ["p2", "p1"]);
+});
+
+test("en la última parada rumbo norte no quedan más paradas; rumbo sur se regresa por la ruta", () => {
+  const arriving = computeEta({lat: 3.9499, lng: -76.4950, speed: 0, bearing: 1}, stops, path);
+  assert.equal(arriving?.nextStopId, "p3");
+  assert.equal(arriving?.movingForward, true);
+
+  const returning = computeEta({lat: 3.9490, lng: -76.4950, speed: 0, bearing: 180}, stops, path);
+  assert.equal(returning?.nextStopId, "p2");
+  assert.equal(returning?.movingForward, false);
+  assert.deepEqual(Object.keys(returning?.stopEtas ?? {}), ["p2", "p1"]);
+});
+
+test("sin rumbo fiable se asume el orden de la ruta", () => {
+  const eta = computeEta({lat: 3.9380, lng: -76.4950, speed: 0, bearing: Number.NaN}, stops, path);
+  assert.equal(eta?.nextStopId, "p2");
+  assert.equal(eta?.movingForward, true);
 });
 
 test("sin trazado usa la secuencia de paradas", () => {

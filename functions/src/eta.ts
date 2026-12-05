@@ -4,7 +4,8 @@
  * Funciones puras, sin dependencias de Firebase, para poder probarlas de forma aislada.
  * El método es el mismo que usaba la web del pasajero:
  *  1. Parada más cercana al bus.
- *  2. Siguiente parada según el rumbo (bearing) del bus respecto a las paradas vecinas.
+ *  2. Sentido de avance según el rumbo (bearing) del bus respecto a las paradas vecinas;
+ *     la siguiente parada es la más cercana hasta que el bus la deja atrás.
  *  3. Distancia medida sobre el trazado de la ruta (Camino); si no existe, sobre las paradas.
  *  4. Velocidad efectiva: mezcla de la velocidad reportada y una velocidad urbana de referencia.
  *  5. Tiempo de permanencia fijo por parada.
@@ -103,22 +104,67 @@ export function cumulativeDistances(path: GeoPoint[]): number[] {
   return cumulative;
 }
 
-/** Siguiente parada probable según el rumbo del bus (misma heurística que la web). */
-export function likelyNextStopIndex(location: EtaBusLocation, stops: EtaStop[], nearest: number): number {
-  if (stops.length <= 1) return nearest;
+export interface NextStop {
+  index: number;
+  /** true si el bus recorre las paradas en el orden de la ruta; false si va en sentido inverso. */
+  movingForward: boolean;
+}
+
+/**
+ * Indica si el bus ya dejó atrás `stop` en su camino hacia `target`: proyecta la posición del
+ * bus sobre el tramo stop → target y comprueba que cae del lado de `target`.
+ */
+export function hasPassedStop(location: GeoPoint, stop: GeoPoint, target: GeoPoint): boolean {
+  // Aproximación plana, suficiente para la distancia entre dos paradas vecinas.
+  const eastScale = Math.cos((stop.lat * Math.PI) / 180);
+  const busNorth = location.lat - stop.lat;
+  const busEast = (location.lng - stop.lng) * eastScale;
+  const targetNorth = target.lat - stop.lat;
+  const targetEast = (target.lng - stop.lng) * eastScale;
+  return busNorth * targetNorth + busEast * targetEast > 0;
+}
+
+/**
+ * Siguiente parada del bus y sentido de avance.
+ *  1. El sentido se deduce del rumbo (bearing) respecto a las paradas vecinas de la más cercana;
+ *     sin rumbo fiable se asume el orden de la ruta.
+ *  2. La siguiente parada es la más cercana mientras el bus se acerca a ella, y su vecina en el
+ *     sentido de avance solo cuando ya la dejó atrás.
+ */
+export function resolveNextStop(location: EtaBusLocation, stops: EtaStop[], nearest: number): NextStop {
+  if (stops.length <= 1) return {index: nearest, movingForward: true};
 
   const forward = Math.min(stops.length - 1, nearest + 1);
   const backward = Math.max(0, nearest - 1);
   const bearing = normalizeBearing(location.bearing);
   const hasReliableBearing = Number.isFinite(location.bearing) && bearing > 0;
 
-  if (!hasReliableBearing || (forward === nearest && backward === nearest)) {
-    return forward !== nearest ? forward : nearest;
+  let movingForward = true;
+  if (hasReliableBearing) {
+    if (forward === nearest) {
+      // Última parada: avanza si el rumbo coincide con el del tramo por el que se llega a ella.
+      movingForward = bearingDifference(bearing, bearingBetween(stops[backward], stops[nearest])) <= 90;
+    } else if (backward === nearest) {
+      movingForward = bearingDifference(bearing, bearingBetween(stops[nearest], stops[forward])) <= 90;
+    } else {
+      const forwardDiff = bearingDifference(bearing, bearingBetween(stops[nearest], stops[forward]));
+      const backwardDiff = bearingDifference(bearing, bearingBetween(stops[nearest], stops[backward]));
+      movingForward = forwardDiff <= backwardDiff;
+    }
   }
 
-  const forwardDiff = bearingDifference(bearing, bearingBetween(stops[nearest], stops[forward]));
-  const backwardDiff = bearingDifference(bearing, bearingBetween(stops[nearest], stops[backward]));
-  return forwardDiff <= backwardDiff ? forward : backward;
+  const target = movingForward ? forward : backward;
+  // Sin más paradas en ese sentido, la más cercana es el final del recorrido.
+  if (target === nearest) return {index: nearest, movingForward};
+  return {
+    index: hasPassedStop(location, stops[nearest], stops[target]) ? target : nearest,
+    movingForward,
+  };
+}
+
+/** Índice de la siguiente parada del bus (ver resolveNextStop). */
+export function likelyNextStopIndex(location: EtaBusLocation, stops: EtaStop[], nearest: number): number {
+  return resolveNextStop(location, stops, nearest).index;
 }
 
 export function effectiveSpeedMps(reportedSpeed: number, params: EtaParams = DEFAULT_ETA_PARAMS): number {
@@ -140,8 +186,7 @@ export function computeEta(
   if (!stops.length) return null;
 
   const nearest = nearestIndex(stops, location);
-  const next = likelyNextStopIndex(location, stops, nearest);
-  const movingForward = next >= nearest;
+  const {index: next, movingForward} = resolveNextStop(location, stops, nearest);
   const speed = effectiveSpeedMps(location.speed, params);
 
   // Trazado de referencia: Camino de la ruta o, si falta, la secuencia de paradas.
