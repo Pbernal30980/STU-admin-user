@@ -170,7 +170,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Waiting for GPS..."
+                android:text="@string/waiting_for_gps"
                 android:textColor="@color/stu_text_muted"
                 android:fontFamily="sans-serif"
                 android:textSize="14sp" />

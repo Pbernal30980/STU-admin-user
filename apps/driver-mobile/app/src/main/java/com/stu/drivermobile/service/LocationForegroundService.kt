@@ -1,5 +1,6 @@
 package com.stu.drivermobile.service
 
+import com.stu.drivermobile.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -411,10 +412,10 @@ class LocationForegroundService : Service() {
         // minSdk 26 (Android 8.0): los canales de notificación siempre están disponibles.
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Location Tracking",
+            getString(R.string.tracking_channel_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Foreground service for GPS location tracking"
+            description = getString(R.string.tracking_channel_description)
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)

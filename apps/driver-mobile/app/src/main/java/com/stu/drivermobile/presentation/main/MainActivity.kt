@@ -151,8 +151,11 @@ class MainActivity : AppCompatActivity() {
         binding.tvLastLocation.text = when {
             !hasLocationPermissions() -> "Permiso de ubicación requerido"
             !isLocationEnabled() -> getString(R.string.location_disabled_status)
-            state.lastLocation != null -> "Actualizado: ${state.lastLocation.timestamp}"
-            else -> "Waiting for GPS signal..."
+            state.lastLocation != null -> getString(
+                R.string.last_location_time,
+                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(state.lastLocation.timestamp)
+            )
+            else -> getString(R.string.waiting_for_gps)
         }
     }
 

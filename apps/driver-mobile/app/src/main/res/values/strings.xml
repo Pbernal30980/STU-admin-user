@@ -15,4 +15,8 @@
     <string name="location_disabled_open_settings">Activar ubicación</string>
     <string name="location_disabled_cancel">Cancelar</string>
     <string name="location_disabled_status">Ubicación del teléfono desactivada</string>
+    <string name="waiting_for_gps">Buscando señal GPS…</string>
+    <string name="last_location_time">Última posición: %1$s</string>
+    <string name="tracking_channel_name">Recorrido activo</string>
+    <string name="tracking_channel_description">Muestra que la aplicación está enviando la ubicación del bus</string>
 </resources>

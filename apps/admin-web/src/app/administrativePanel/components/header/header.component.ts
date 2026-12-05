@@ -18,7 +18,7 @@ export class HeaderComponent {
     : environment.appEnv === 'staging'
       ? 'https://staging.stu.com/'
       : 'http://localhost:4200/';
-  title = input<string>('GTU Project');
+  title = input<string>('STU');
   userName = localStorage.getItem('userName');
   private readonly themeService = inject(ThemeService);
 
