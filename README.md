@@ -112,6 +112,10 @@ npx nx test admin-web --coverage
 ```bash
 cd functions && npm test
 ```
+```bash
+npm run test:emulators
+```
+Levanta los emuladores de Firestore y Auth, ejecuta las pruebas de `firestore.rules` (`tests/firestore-rules/`) y las de integración de las Cloud Functions (`functions/src/index.test.ts`), y los apaga al terminar. Requiere Java. También se pueden correr por separado con `npm run test:rules` y `npm run test:functions:emulator`.
 ```powershell
 cd apps/driver-mobile
 & 'C:\Gradle\gradle-9.6.1\bin\gradle.bat' app:testDebugUnitTest app:jacocoDebugUnitTestCoverageVerification

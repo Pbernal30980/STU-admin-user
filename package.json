@@ -12,6 +12,9 @@
     "start:all": "nx run-many --target=serve --projects=landing-page,user-web,admin-web --parallel=3 --outputStyle=stream",
     "build": "nx run-many --target=build --all",
     "test": "nx run-many --target=test --all --parallel=1",
+    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-stu \"node --test tests/firestore-rules/firestore.rules.test.mjs\"",
+    "test:functions:emulator": "npm --prefix functions run build && npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-stu \"node --test functions/lib/index.test.js\"",
+    "test:emulators": "npm --prefix functions run build && npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-stu \"node --test tests/firestore-rules/firestore.rules.test.mjs functions/lib/index.test.js\"",
     "build:prod": "node scripts/build-hosting.js",
     "deploy:hosting": "npm run build:prod && npx -y firebase-tools@latest deploy --only hosting"
   },
@@ -24,6 +27,7 @@
     "@angular/compiler-cli": "^19.2.21",
     "@angular/language-service": "^19.2.21",
     "@eslint/js": "^9.8.0",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@nx/angular": "22.7.1",
     "@nx/devkit": "22.7.1",
     "@nx/eslint": "22.7.1",
