@@ -41,7 +41,7 @@
 			<input
 				type="search"
 				class="soft-input search-input"
-				placeholder="Buscar ruta por nombre, descripcion o parada"
+				placeholder="Buscar ruta por nombre, descripción o parada"
 				[value]="searchQuery()"
 				(input)="setSearchQuery(searchInput.value)"
 				(focus)="showSearchResults()"
@@ -74,7 +74,7 @@
 			(pointerup)="endPanelDrag($event)"
 			(pointercancel)="endPanelDrag($event)"
 			role="button"
-			(tabindex)="0"
+			tabindex="0"
 			aria-label="Arrastrar panel de rutas"
 			(keydown.enter)="panelExpanded.set(!panelExpanded())"
 			(keydown.space)="panelExpanded.set(!panelExpanded()); $event.preventDefault()">
@@ -101,9 +101,9 @@
 		<div class="sheet-summary" [class.is-searching]="searchModeActive()">
 			<div class="sheet-summary-main">
 				@if (searchModeActive()) {
-					<p class="sheet-kicker">Resultados de busqueda</p>
+					<p class="sheet-kicker">Resultados de búsqueda</p>
 					<h2>{{ searchResultsCount() }} {{ searchResultsCount() === 1 ? 'ruta encontrada' : 'rutas encontradas' }}</h2>
-					<p class="sheet-summary-copy">Consulta por nombre, descripcion o parada y toca una ruta para verla en el mapa.</p>
+					<p class="sheet-summary-copy">Consulta por nombre, descripción o parada y toca una ruta para verla en el mapa.</p>
 				} @else {
 					<div class="sheet-title-row">
 						@if (selectedRoute(); as route) {
@@ -153,7 +153,7 @@
 			</div>
 
 			@if (searchModeActive()) {
-				<button type="button" class="search-back-button" (click)="restorePanelContent()" aria-label="Volver a la informacion del panel">
+				<button type="button" class="search-back-button" (click)="restorePanelContent()" aria-label="Volver a la información del panel">
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						<path d="M10.8 5.3a1 1 0 0 1 0 1.4L6.41 11.1H20a1 1 0 1 1 0 2H6.41l4.39 4.4a1 1 0 1 1-1.42 1.4l-6.09-6.1a1.13 1.13 0 0 1 0-1.6l6.09-6.1a1 1 0 0 1 1.42 0Z"/>
 					</svg>
@@ -185,7 +185,7 @@
 									(click)="selectRoute(route)">
 									<div class="search-route-main">
 										<p class="route-name">{{ route.name }}</p>
-										<p class="route-description">{{ route.description || 'Sin descripcion disponible para esta ruta.' }}</p>
+										<p class="route-description">{{ route.description || 'Sin descripción disponible para esta ruta.' }}</p>
 
 										@if (getRouteStops(route).length) {
 											<div class="search-stops-row">
@@ -197,7 +197,7 @@
 												}
 											</div>
 										} @else {
-											<p class="route-description">Esta ruta aun no tiene paradas asociadas visibles.</p>
+											<p class="route-description">Esta ruta aún no tiene paradas asociadas visibles.</p>
 										}
 									</div>
 

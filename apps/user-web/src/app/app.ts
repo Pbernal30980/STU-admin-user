@@ -21,6 +21,7 @@ import { EtaStop, computeEta } from './bus-eta';
 import { ThemeService } from './theme.service';
 import { BusMarkerAnimator, BusMarkerState } from './bus-marker-animator';
 import { LATENCY_THRESHOLD_MS, LatencyRecorderService } from './latency-recorder.service';
+import { FALLBACK_CENTER, FALLBACK_ZOOM, MapPoint, chooseInitialView } from './map-initial-view';
 
 interface RoutePathPoint {
   lat: number;
@@ -159,6 +160,7 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly routes = signal<RouteDocument[]>([]);
   protected readonly stops = signal<StopDocument[]>([]);
+  private readonly stopsLoaded = signal(false);
   protected readonly busEtas = signal<Map<string, BusEtaDocument>>(new Map());
   protected readonly buses = signal<BusDocument[]>([]);
   protected readonly busLocations = signal<BusLiveLocation[]>([]);
@@ -196,7 +198,8 @@ export class App implements AfterViewInit, OnDestroy {
   protected readonly userLocation = signal<UserLocation | null>(null);
   protected readonly locationStatus = signal<'idle' | 'locating' | 'ready' | 'error'>('idle');
   protected readonly locationMessage = signal<string | null>(null);
-  protected readonly mapCenter: [number, number] = [4.0847, -76.1954];
+  // Solo se usa mientras llega el catálogo; luego la vista inicial la decide chooseInitialView.
+  protected readonly mapCenter: [number, number] = [FALLBACK_CENTER.lat, FALLBACK_CENTER.lng];
 
   protected readonly stopsById = computed(() => new Map(this.stops().map((stop) => [stop.id, stop])));
 
@@ -420,6 +423,9 @@ export class App implements AfterViewInit, OnDestroy {
 
     effect(() => {
       this.mapRoutes();
+      this.routes();
+      this.stopsLoaded();
+      this.loading();
       this.userLocation();
       this.locationStatus();
       this.selectedStops();
@@ -861,9 +867,11 @@ export class App implements AfterViewInit, OnDestroy {
       (snapshot) => {
         const mappedStops = snapshot.docs.map((docSnapshot) => this.mapStopDocument(docSnapshot.id, docSnapshot.data()));
         this.stops.set(mappedStops);
+        this.stopsLoaded.set(true);
       },
       (error) => {
         console.error('[user-web] Error al leer paradas:', error);
+        this.stopsLoaded.set(true);
       },
     );
 
@@ -927,7 +935,7 @@ export class App implements AfterViewInit, OnDestroy {
       touchZoom: true,
       doubleClickZoom: true,
       scrollWheelZoom: true,
-    }).setView(this.mapCenter, 14);
+    }).setView(this.mapCenter, FALLBACK_ZOOM);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -992,7 +1000,8 @@ export class App implements AfterViewInit, OnDestroy {
   }
 
   private centerOnInitialUserLocation(location: UserLocation): void {
-    if (this.hasCenteredOnUserLocation) {
+    // Mientras no se haya aplicado la vista inicial, la ubicación se considera allí (applyInitialMapView).
+    if (this.hasCenteredOnUserLocation || this.shouldAutoFitMap) {
       return;
     }
 
@@ -1001,12 +1010,51 @@ export class App implements AfterViewInit, OnDestroy {
       return;
     }
 
+    // Solo se centra en el pasajero si está cerca de las rutas; si no, se conserva la zona de rutas.
+    const view = chooseInitialView(this.getCatalogPoints(), location);
+    if (view.kind !== 'user') {
+      return;
+    }
+
     this.suppressMapInteractionTracking = true;
     try {
-      this.map.setView([location.lat, location.lng], 15);
-      this.shouldAutoFitMap = false;
+      this.map.setView([view.center.lat, view.center.lng], view.zoom);
     } finally {
       this.suppressMapInteractionTracking = false;
+    }
+  }
+
+  /** Puntos de todas las rutas registradas (trazados) y de las paradas: la zona donde opera el servicio. */
+  private getCatalogPoints(): MapPoint[] {
+    const routePoints = this.routes().flatMap((route) => this.getRoutePath(route));
+    const stopPoints = this.stops().map((stop) => ({ lat: stop.latitude, lng: stop.longitude }));
+    return [...routePoints, ...stopPoints];
+  }
+
+  /** Aplica la vista inicial cuando ya se conocen las rutas y las paradas. */
+  private applyInitialMapView(): void {
+    if (!this.map || this.loading() || !this.stopsLoaded()) {
+      return;
+    }
+
+    const userLocation = this.userLocation();
+    const view = chooseInitialView(this.getCatalogPoints(), userLocation);
+
+    this.suppressMapInteractionTracking = true;
+    try {
+      if (view.kind === 'area') {
+        const area = L.latLngBounds([view.area.south, view.area.west], [view.area.north, view.area.east]);
+        this.map.fitBounds(area, { ...this.getMapFitBoundsOptions(), maxZoom: 15 });
+      } else {
+        this.map.setView([view.center.lat, view.center.lng], view.zoom);
+      }
+    } finally {
+      this.suppressMapInteractionTracking = false;
+    }
+
+    this.shouldAutoFitMap = false;
+    if (userLocation) {
+      this.hasCenteredOnUserLocation = true;
     }
   }
 
@@ -1025,7 +1073,6 @@ export class App implements AfterViewInit, OnDestroy {
     const busesById = this.busesById();
     const routesById = this.routesById();
     const userLocation = this.userLocation();
-    const bounds = L.latLngBounds([]);
     const selectionBounds = L.latLngBounds([]);
     const shouldFocusSelectedRoute = selectedRoute?.id === this.pendingFocusRouteId;
 
@@ -1047,7 +1094,6 @@ export class App implements AfterViewInit, OnDestroy {
       }).addTo(this.routeLayer);
 
       path.forEach((point) => {
-        bounds.extend([point.lat, point.lng]);
         if (isSelected) {
           selectionBounds.extend([point.lat, point.lng]);
         }
@@ -1091,7 +1137,6 @@ export class App implements AfterViewInit, OnDestroy {
         });
 
         marker.addTo(this.routeLayer);
-        bounds.extend([stop.latitude, stop.longitude]);
         selectionBounds.extend([stop.latitude, stop.longitude]);
       });
     }
@@ -1123,7 +1168,6 @@ export class App implements AfterViewInit, OnDestroy {
         </div>
       `,
       });
-      bounds.extend([location.lat, location.lng]);
     });
     this.busMarkers.sync(busStates);
 
@@ -1161,36 +1205,21 @@ export class App implements AfterViewInit, OnDestroy {
         fillOpacity: 0.18,
       }).addTo(this.userLayer);
 
-      bounds.extend([userLocation.lat, userLocation.lng]);
-    }
-
-    const focusBounds = shouldFocusSelectedRoute
-      ? (selectionBounds.isValid() ? selectionBounds : null)
-      : bounds;
-
-    if (focusBounds?.isValid()) {
-      if (shouldFocusSelectedRoute || this.shouldAutoFitMap) {
-        this.suppressMapInteractionTracking = true;
-        this.map.fitBounds(focusBounds, this.getMapFitBoundsOptions());
-        this.suppressMapInteractionTracking = false;
-        if (shouldFocusSelectedRoute) {
-          this.pendingFocusRouteId = null;
-        }
-        this.shouldAutoFitMap = false;
-      }
-      return;
     }
 
     if (shouldFocusSelectedRoute) {
+      if (selectionBounds.isValid()) {
+        this.suppressMapInteractionTracking = true;
+        this.map.fitBounds(selectionBounds, this.getMapFitBoundsOptions());
+        this.suppressMapInteractionTracking = false;
+        this.shouldAutoFitMap = false;
+      }
       this.pendingFocusRouteId = null;
       return;
     }
 
     if (this.shouldAutoFitMap) {
-      this.suppressMapInteractionTracking = true;
-      this.map.setView(this.mapCenter, 14);
-      this.suppressMapInteractionTracking = false;
-      this.shouldAutoFitMap = false;
+      this.applyInitialMapView();
     }
   }
 
@@ -1536,9 +1565,10 @@ export class App implements AfterViewInit, OnDestroy {
 
   private getMapFitBoundsOptions(): L.FitBoundsOptions {
     if (this.viewportMode() === 'desktop') {
+      // Se deja libre la franja de la barra superior y la del panel inferior, que flotan sobre el mapa.
       return {
-        paddingTopLeft: [48, 48],
-        paddingBottomRight: [48, 48],
+        paddingTopLeft: [48, 150],
+        paddingBottomRight: [48, this.getPanelPeekHeight() + 32],
       };
     }
 

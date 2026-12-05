@@ -28,21 +28,97 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Rutas en tiempo real');
   });
 
-  it('should center the initial map on the visitor location', () => {
-    const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
-    const setView = jest.fn();
-    app.map = { setView };
+  describe('vista inicial del mapa', () => {
+    const calimaRoute = {
+      id: 'route-1',
+      name: 'Comfandi',
+      description: '',
+      stopIds: [],
+      etaLabel: '',
+      isActive: true,
+      pathCoordinates: [
+        { lat: 3.9317, lng: -76.4847 },
+        { lat: 3.8802, lng: -76.5388 },
+      ],
+    };
 
-    app.centerOnInitialUserLocation({ lat: 4.65, lng: -74.05, accuracy: 20 });
+    const createApp = () => {
+      const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
+      const map = { setView: jest.fn(), fitBounds: jest.fn() };
+      app.map = map;
+      app.getMapFitBoundsOptions = () => ({});
+      app.routes.set([calimaRoute]);
+      app.loading.set(false);
+      return { app, map };
+    };
 
-    expect(setView).toHaveBeenCalledWith([4.65, -74.05], 15);
-    expect(app.shouldAutoFitMap).toBe(false);
+    it('espera a que lleguen las paradas antes de encuadrar', () => {
+      const { app, map } = createApp();
+      app.stopsLoaded.set(false);
+
+      app.applyInitialMapView();
+
+      expect(map.fitBounds).not.toHaveBeenCalled();
+      expect(map.setView).not.toHaveBeenCalled();
+      expect(app.shouldAutoFitMap).toBe(true);
+    });
+
+    it('encuadra la zona de las rutas cuando no se conoce la ubicación del pasajero', () => {
+      const { app, map } = createApp();
+      app.stopsLoaded.set(true);
+
+      app.applyInitialMapView();
+
+      expect(map.fitBounds).toHaveBeenCalledTimes(1);
+      const bounds = map.fitBounds.mock.calls[0][0];
+      expect(bounds.getSouth()).toBeCloseTo(3.8802);
+      expect(bounds.getNorth()).toBeCloseTo(3.9317);
+      expect(app.shouldAutoFitMap).toBe(false);
+    });
+
+    it('centra en el pasajero si está cerca de las rutas', () => {
+      const { app, map } = createApp();
+      app.stopsLoaded.set(true);
+      app.userLocation.set({ lat: 3.92, lng: -76.5, accuracy: 20 });
+
+      app.applyInitialMapView();
+
+      expect(map.setView).toHaveBeenCalledWith([3.92, -76.5], 15);
+      expect(map.fitBounds).not.toHaveBeenCalled();
+    });
+
+    it('muestra la zona de las rutas si el pasajero está lejos de ellas', () => {
+      const { app, map } = createApp();
+      app.stopsLoaded.set(true);
+      app.userLocation.set({ lat: 4.65, lng: -74.05, accuracy: 20 });
+
+      app.applyInitialMapView();
+
+      expect(map.fitBounds).toHaveBeenCalledTimes(1);
+      expect(map.setView).not.toHaveBeenCalled();
+    });
+
+    it('si la ubicación llega después de encuadrar, centra en el pasajero solo si está cerca', () => {
+      const { app, map } = createApp();
+      app.stopsLoaded.set(true);
+      app.applyInitialMapView();
+
+      app.centerOnInitialUserLocation({ lat: 3.92, lng: -76.5, accuracy: 20 });
+      expect(map.setView).toHaveBeenCalledWith([3.92, -76.5], 15);
+
+      const lejos = createApp();
+      lejos.app.stopsLoaded.set(true);
+      lejos.app.applyInitialMapView();
+      lejos.app.centerOnInitialUserLocation({ lat: 4.65, lng: -74.05, accuracy: 20 });
+      expect(lejos.map.setView).not.toHaveBeenCalled();
+    });
   });
 
   it('should not recenter the map after the visitor has moved it', () => {
     const app = TestBed.runInInjectionContext(() => new App()) as unknown as Record<string, any>;
     const setView = jest.fn();
     app.map = { setView };
+    app.shouldAutoFitMap = false; // la vista inicial ya se aplicó
     app.hasUserInteractedWithMap = true;
 
     app.centerOnInitialUserLocation({ lat: 4.65, lng: -74.05, accuracy: 20 });
