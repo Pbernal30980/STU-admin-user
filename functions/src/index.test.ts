@@ -438,8 +438,21 @@ describe("generateRoutePath", () => {
     osrmCalls = [];
   });
 
-  // Hoy cualquier llamada, incluso anónima, puede ejecutar esta función y escribir en Rutas.
-  test.todo("debería exigir sesión de administrador (hoy no valida quién llama)");
+  test("exige sesión de administrador y no toca la ruta ni consulta OSRM", async () => {
+    stubOsrm(() => Response.json(osrmBody));
+    await seedRoute(["p1", "p2"]);
+
+    await assertHttpsError(call(generateRoutePath, {routeId: "ruta-1"}), "unauthenticated");
+    await assertHttpsError(call(generateRoutePath, {routeId: "ruta-1"}, DRIVER), "permission-denied");
+    await assertHttpsError(call(generateRoutePath, {routeId: "ruta-1"}, {uid: "desconocido"}), "permission-denied");
+    assert.equal(osrmCalls.length, 0);
+    assert.equal((await routeData())["Estado"], undefined);
+  });
+
+  test("acepta al administrador identificado por Usuarios.Rol", async () => {
+    await db().collection("Usuarios").doc("admin-antiguo").set({Rol: "ADMIN"});
+    await assertHttpsError(call(generateRoutePath, {routeId: "fantasma"}, {uid: "admin-antiguo"}), "not-found");
+  });
 
   test("exige routeId", async () => {
     await assertHttpsError(call(generateRoutePath, {}, ADMIN), "invalid-argument");

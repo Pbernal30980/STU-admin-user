@@ -565,6 +565,9 @@ function mapGeoJsonToLeafletPath(coordinates: [number, number][]): RoutePathPoin
 
 export const generateRoutePath = onCall<GenerateRoutePathRequest>(
   async (request): Promise<GenerateRoutePathResponse> => {
+  // Solo un administrador puede recalcular y sobrescribir el trazado de una ruta.
+  await assertCallerIsAdmin(admin.firestore(), request.auth);
+
   const routeId = request.data?.routeId?.trim();
 
   writeStructuredLog("info", "Route path generation requested", {
