@@ -1,0 +1,14 @@
+Paradas (s desde inicio): {0: 0, 1: 301, 2: 500, 3: 698, 4: 926, 5: 1104}  corte: [615, 675]  fin: 1149
+Ubicaciones únicas: 191 (instantáneas recibidas 191)
+Intervalos: mediana 5.0s, min 5.0, max 32.0; <=6s 181, 6-31s 6, >31s 3
+Latencia dispositivo->listener: mediana -0.10s, p95 7.63s, max 59.3s
+Puntos generados durante el corte (60 s): 11; latencia de esos: [59.3, 54.4, 48.9, 43.5, 37.7, 32.6, 27.6, 22.6, 17.6, 12.6, 7.6]
+Intervalo en movimiento: mediana 5.0s (n=180); detenido: [30.0, 31.5]
+Documentos ETA recibidos: 54; escrituras de ubicación únicas: 191
+ETA próxima parada: n=43 MAE 0.66 min, sesgo +0.41, |err|<=1 min 77%, <=2 min 95%, max 2.9
+ETA todas las paradas: n=174 MAE 0.60 min, sesgo +0.37, |err|<=1 min 83%, <=2 min 99%, max 2.9
+  horizonte 0-2 min: n=11 MAE 0.69 min, sesgo +0.69, |err|<=1 min 55%, <=2 min 100%, max 1.3
+  horizonte 2-5 min: n=45 MAE 0.69 min, sesgo +0.48, |err|<=1 min 82%, <=2 min 96%, max 2.9
+  horizonte 5-10 min: n=63 MAE 0.61 min, sesgo +0.41, |err|<=1 min 79%, <=2 min 100%, max 1.8
+  horizonte 10-30 min: n=55 MAE 0.49 min, sesgo +0.18, |err|<=1 min 95%, <=2 min 100%, max 1.1
+ETA borrado al finalizar: True

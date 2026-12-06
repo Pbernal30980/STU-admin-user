@@ -1,0 +1,21 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-stu", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m+  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m+  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode validacion/carga_2026-12-05/carga.js[22m
+Escenario: 1 buses, 10 pasajeros...
+{"buses":1,"pasajeros":10,"duracion_s":90,"escrituras":{"enviadas_total":21,"medidas_enviadas":18,"medidas_confirmadas":18,"rechazadas":0,"latencia_ms":{"n":18,"p50":66,"p95":161,"p99":161,"max":161,"hasta5s":100}},"entregas":{"esperadas":180,"recibidas":180,"porcentaje":100,"latencia_ms":{"n":180,"p50":67,"p95":149,"p99":161,"max":161,"hasta5s":100}},"lecturas_por_minuto":120,"retardo_bucle_generador_ms":{"p50":31.2,"p99":32.4,"max":60.1}}
+Escenario: 5 buses, 50 pasajeros...
+{"buses":5,"pasajeros":50,"duracion_s":90,"escrituras":{"enviadas_total":105,"medidas_enviadas":90,"medidas_confirmadas":90,"rechazadas":0,"latencia_ms":{"n":90,"p50":68,"p95":112,"p99":144,"max":144,"hasta5s":100}},"entregas":{"esperadas":4500,"recibidas":4500,"porcentaje":100,"latencia_ms":{"n":4500,"p50":69,"p95":113,"p99":145,"max":147,"hasta5s":100}},"lecturas_por_minuto":3000,"retardo_bucle_generador_ms":{"p50":31.1,"p99":33.8,"max":46.3}}
+Escenario: 20 buses, 100 pasajeros...
+{"buses":20,"pasajeros":100,"duracion_s":90,"escrituras":{"enviadas_total":420,"medidas_enviadas":360,"medidas_confirmadas":360,"rechazadas":0,"latencia_ms":{"n":360,"p50":404,"p95":535,"p99":623,"max":659,"hasta5s":100}},"entregas":{"esperadas":36000,"recibidas":36000,"porcentaje":100,"latencia_ms":{"n":36000,"p50":371,"p95":1063,"p99":1295,"max":2026,"hasta5s":100}},"lecturas_por_minuto":24000,"retardo_bucle_generador_ms":{"p50":28.6,"p99":47,"max":72.7}}
+Escenario: 50 buses, 200 pasajeros...
+{"buses":50,"pasajeros":200,"duracion_s":90,"escrituras":{"enviadas_total":1035,"medidas_enviadas":885,"medidas_confirmadas":240,"rechazadas":0,"latencia_ms":{"n":240,"p50":39009,"p95":73153,"p99":77086,"max":77715,"hasta5s":0}},"entregas":{"esperadas":48000,"recibidas":11,"porcentaje":0.02,"latencia_ms":{"n":11,"p50":98390,"p95":98700,"p99":98700,"max":98700,"hasta5s":0}},"lecturas_por_minuto":7,"retardo_bucle_generador_ms":{"p50":30.4,"p99":94.5,"max":1249.9}}
+[32m[1m+ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[33m[1m! [22m[39m Firestore Emulator has exited upon receiving signal: SIGINT
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

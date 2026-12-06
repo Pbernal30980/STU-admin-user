@@ -1,0 +1,46 @@
+{
+  "fecha": "2026-12-06T00:46:23.865Z",
+  "node": "v24.15.0",
+  "intervalo_ms": 5000,
+  "calentamiento_ms": 15000,
+  "escenarios": [
+    {
+      "buses": 50,
+      "pasajeros": 50,
+      "duracion_s": 90,
+      "escrituras": {
+        "enviadas_total": 1048,
+        "medidas_enviadas": 898,
+        "medidas_confirmadas": 898,
+        "rechazadas": 0,
+        "latencia_ms": {
+          "n": 898,
+          "p50": 302,
+          "p95": 1480,
+          "p99": 2356,
+          "max": 2863,
+          "hasta5s": 100
+        }
+      },
+      "entregas": {
+        "esperadas": 44900,
+        "recibidas": 15144,
+        "porcentaje": 33.73,
+        "latencia_ms": {
+          "n": 15144,
+          "p50": 46081,
+          "p95": 67679,
+          "p99": 69272,
+          "max": 70416,
+          "hasta5s": 0
+        }
+      },
+      "lecturas_por_minuto": 10096,
+      "retardo_bucle_generador_ms": {
+        "p50": 27.8,
+        "p99": 53.3,
+        "max": 134.3
+      }
+    }
+  ]
+}

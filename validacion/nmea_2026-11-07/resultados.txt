@@ -1,0 +1,14 @@
+== nmea_20261107_082657.log
+  tramas 664865, desde 08:26:58 hasta 15:15:08 (6.80 h), checksum valido 100.00 %
+  tipos: GSV 297437, GSA 122460, TKM 48984, TKL 48984, GGA 24492, RMC 24492, VTG 24492, ACC 24492
+  GGA 24492; con fix 24479 (99.9 %); primer fix 08:27:00 (+2 s)
+  segundos con fix 24475 de 24485 con tramas (100.0 %)
+  satelites usados: mediana 24, min 5, max 31
+  HDOP: mediana 0.55, p95 0.71, <=2: 100.0 %
+== nmea_20261107_151509.log
+  tramas 205367, desde 15:15:09 hasta 17:20:10 (2.08 h), checksum valido 99.99 %
+  tipos: GSV 92774, GSA 37525, TKM 15010, TKL 15010, GGA 7505, RMC 7505, VTG 7505, ACC 7505
+  GGA 7505; con fix 7504 (100.0 %); primer fix 15:15:10 (+1 s)
+  segundos con fix 7501 de 7502 con tramas (100.0 %)
+  satelites usados: mediana 28.0, min 9, max 32
+  HDOP: mediana 0.51, p95 0.59, <=2: 100.0 %

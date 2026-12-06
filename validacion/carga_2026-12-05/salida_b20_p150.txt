@@ -1,0 +1,15 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-stu", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m+  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m+  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode validacion/carga_2026-12-05/carga.js[22m
+Escenario: 20 buses, 150 pasajeros...
+{"buses":20,"pasajeros":150,"duracion_s":90,"escrituras":{"enviadas_total":420,"medidas_enviadas":360,"medidas_confirmadas":360,"rechazadas":0,"latencia_ms":{"n":360,"p50":619,"p95":814,"p99":953,"max":1082,"hasta5s":100}},"entregas":{"esperadas":54000,"recibidas":53568,"porcentaje":99.2,"latencia_ms":{"n":53568,"p50":4462,"p95":31588,"p99":34742,"max":41817,"hasta5s":56.91}},"lecturas_por_minuto":35712,"retardo_bucle_generador_ms":{"p50":26.2,"p99":45.9,"max":139.6}}
+[32m[1m+ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[33m[1m! [22m[39m Firestore Emulator has exited upon receiving signal: SIGINT
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator
