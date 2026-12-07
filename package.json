@@ -15,6 +15,7 @@
     "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-stu \"node --test tests/firestore-rules/firestore.rules.test.mjs\"",
     "test:functions:emulator": "npm --prefix functions run build && npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-stu \"node --test functions/lib/index.test.js\"",
     "test:emulators": "npm --prefix functions run build && npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-stu \"node --test tests/firestore-rules/firestore.rules.test.mjs functions/lib/index.test.js\"",
+    "simular:bus": "node scripts/simular-bus.mjs",
     "build:prod": "node scripts/build-hosting.js",
     "deploy:hosting": "npm run build:prod && npx -y firebase-tools@latest deploy --only hosting"
   },

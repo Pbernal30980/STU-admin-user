@@ -8,7 +8,7 @@ Archivos que respaldan el Capítulo 6 del trabajo de grado *STU – Sistema de T
 | `simulacion_2026-11-12/` | 2026-11-12 | Simulación con ubicaciones inyectadas sobre los emuladores de Firebase: scripts de siembra, inyección, registro y análisis, con sus datos y resultados |
 | `bateria_2026-11-12/` | 2026-11-12 | Historial de batería del teléfono de prueba (`dumpsys batterystats --history`), filtrado |
 | `lighthouse/` | 2026-11-12 | Nueve informes de Lighthouse 12.8.2 de la web del pasajero (tres por perfil) |
-| `nmea_2026-11-07/` | 2026-11-07 | Extracto de las tramas NMEA de la prueba en vehículo, script de análisis y resultados |
+| `nmea_2026-11-07/` | 2026-11-07 | Los dos registros NMEA completos de la prueba en vehículo (comprimidos con gzip), un extracto, el script de análisis y sus resultados |
 | `carga_2026-12-05/` | 2026-12-05 | Prueba de carga sobre los emuladores de Firestore y Authentication: varios buses escribiendo cada 5 s y pasajeros escuchando, con latencia y entregas por escenario |
 
 ## Notas

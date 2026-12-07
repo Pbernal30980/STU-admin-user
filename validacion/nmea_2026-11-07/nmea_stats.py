@@ -1,4 +1,4 @@
-import sys, statistics as st, collections, datetime as dt
+import gzip, sys, statistics as st, collections, datetime as dt
 def ck(s):
     try:
         body, c = s[1:].split('*', 1)
@@ -9,7 +9,8 @@ def ck(s):
     return f'{x:02X}' == c.strip()[:2].upper()
 for path in sys.argv[1:]:
     n = 0; okc = 0; types = collections.Counter(); gga = 0; fix = 0; sats = []; hdop = []; t0 = t1 = None; first_fix = None; fix_secs = set(); secs = set()
-    with open(path, encoding='ascii', errors='replace') as f:
+    abrir = gzip.open if path.endswith('.gz') else open  # los registros se entregan comprimidos
+    with abrir(path, 'rt', encoding='ascii', errors='replace') as f:
         next(f)
         for line in f:
             p = line.rstrip('\n').split(',', 2)
