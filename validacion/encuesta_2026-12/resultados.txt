@@ -1,0 +1,17 @@
+SUS: n=20 media=87.00 DE=16.81 mediana=91.25 Q1=85.62 Q3=97.50 min=40.00 max=100.00
+  SUS >= 68: 17 de 20
+Aceptación: n=20 media=4.65 DE=0.46 mediana=4.71 Q1=4.46 Q3=5.00 min=3.00 max=5.00
+  Aceptación > 4: 19 de 20
+  4.55 | 4 o 5: 85 % | La información de dónde va el bus me ayuda a decidir cuándo salir hacia la parada.
+  4.45 | 4 o 5: 90 % | El tiempo de llegada que muestra la página me parece confiable.
+  4.75 | 4 o 5: 90 % | La página carga rápido en mi celular.
+  4.65 | 4 o 5: 95 % | Con esta página esperaría menos tiempo en la parada.
+  4.50 | 4 o 5: 90 % | Con esta página usaría más el bus en lugar de otro transporte.
+  4.85 | 4 o 5: 95 % | Recomendaría esta página a otras personas de mi municipio.
+  4.80 | 4 o 5: 95 % | En general, ¿qué tan satisfecho(a) estás con STU?
+Tarea 1: 19 de 20 (95 %)
+Tarea 2: 19 de 20 (95 %)
+Con bus en el mapa: n=15 SUS=91.7 aceptación=4.72 ETA confiable=4.53
+Sin bus o sin certeza: n=5 SUS=73.0 aceptación=4.43 ETA confiable=4.20
+SUS sin respuestas atípicas: n=18 media=91.67 DE=9.07 mediana=92.50 Q1=89.38 Q3=98.12 min=62.50 max=100.00
+Aceptación sin respuestas atípicas: n=18 media=4.75 DE=0.25 mediana=4.71 Q1=4.57 Q3=5.00 min=4.14 max=5.00
