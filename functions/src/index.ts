@@ -665,7 +665,8 @@ export const generateRoutePath = onCall<GenerateRoutePathRequest>(
     };
 
     await routeRef.update({
-      Camino: pathCoordinates,
+      // Firestore no admite arreglos anidados: se guarda como {lat, lng}, igual que el panel.
+      Camino: pathCoordinates.map(([lat, lng]) => ({lat, lng})),
       CaminoMeta: pathMeta,
       Estado: "ready",
       ActualizadoEn: new Date().toISOString(),

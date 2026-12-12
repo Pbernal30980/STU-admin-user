@@ -472,12 +472,7 @@ describe("generateRoutePath", () => {
     assert.equal((await routeData())["Estado"], undefined);
   });
 
-  // BUG conocido: la función guarda `Camino` como arreglo de arreglos y Firestore lo rechaza
-  // ("Nested arrays are not allowed"), así que hoy nunca termina con éxito. El panel no la usa:
-  // genera el trazado en el navegador y lo guarda como objetos {lat, lng}.
-  const nestedArraysBug = {todo: "generateRoutePath guarda Camino como arreglos anidados y Firestore lo rechaza"};
-
-  test("consulta OSRM en orden longitud,latitud y devuelve el trazado como [latitud, longitud]", nestedArraysBug, async () => {
+  test("consulta OSRM en orden longitud,latitud y devuelve el trazado como [latitud, longitud]", async () => {
     stubOsrm(() => Response.json(osrmBody));
     await seedRoute(["p1", "p2"]);
 
@@ -494,7 +489,10 @@ describe("generateRoutePath", () => {
     assert.deepEqual(result.pathCoordinates, [[3.93, -76.495], [3.94, -76.495]]);
     assert.equal(result.pathMeta.distance, 1112);
     assert.equal(result.pathMeta.duration, 222);
-    assert.equal((await routeData())["Estado"], "ready");
+
+    const route = await routeData();
+    assert.equal(route["Estado"], "ready");
+    assert.deepEqual(route["Camino"], [{lat: 3.93, lng: -76.495}, {lat: 3.94, lng: -76.495}]);
   });
 
   test("si OSRM falla, la ruta queda en estado de error", async () => {
